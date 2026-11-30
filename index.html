@@ -338,6 +338,7 @@ body{background:#0c3440;color:#183f45}
 .round-feedback [data-state="equal"] .sk-pirate i+i{animation:sk-wink .8s ease-in-out both}
 @keyframes sk-wink{35%,60%{transform:scaleY(.14)}}
 @media(prefers-reduced-motion:reduce){.round-feedback *{animation:none!important}.round-feedback [data-state="equal"] .sk-pirate i+i{transform:scaleY(.14)}}
+.crew-starter-legend{display:flex;align-items:center;gap:6px;margin-top:3px}.round-feedback .sk-dismiss{font-size:26px}
   </style>
 </head>
 <body>
@@ -377,7 +378,7 @@ body{background:#0c3440;color:#183f45}
         const dismiss=document.createElement('button');
         dismiss.type='button';
         dismiss.className='sk-dismiss';
-        dismiss.textContent='↗';
+        dismiss.textContent='×';
         dismiss.setAttribute('aria-label',"Fermer l'animation");
         const closeFeedback=()=>{
           clearTimeout(toastTimer);
@@ -540,7 +541,7 @@ body{background:#0c3440;color:#183f45}
 
     function modalHTML(){
       if(!modal)return'';
-      if(modal.type==='crew')return `<div class="modal-backdrop sheet-wrap"><section class="sheet crew-sheet" role="dialog" aria-modal="true" aria-label="Gérer les joueurs"><div class="sheet-head"><h2>Gérer les joueurs</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="crew-list">${game.players.map(crewRow).join('')}</div><div class="crew-add"><input data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+ Ajouter</button></div><p class="crew-info">Nouveau joueur : entre avec 0 points. <span data-crew-count>${game.players.length}/10</span></p><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
+      if(modal.type==='crew')return `<div class="modal-backdrop sheet-wrap"><section class="sheet crew-sheet" role="dialog" aria-modal="true" aria-label="Gérer les joueurs"><div class="sheet-head"><h2>Gérer les joueurs</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="crew-list">${game.players.map(crewRow).join('')}</div><div class="crew-add"><input data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+ Ajouter</button></div><p class="crew-info">Nouveau joueur : entre avec 0 points. <span data-crew-count>${game.players.length}/10</span></p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence le tour</span></p><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
       if(modal.type==='bonus-list'){
         const r=activeRound();
         return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Bonus des joueurs"><div class="sheet-head"><h2>💰 Bonus</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="people-modal">${game.players.map(p=>`<div class="people-modal-row"><span class="people-modal-name">${h(p.name)}</span><span class="people-modal-value">${fmt(r.bonuses[p.id]||0)}</span><button class="count-btn" data-action="bonus-minus" data-player="${h(p.id)}" aria-label="Retirer 5 points de bonus à ${h(p.name)}">−</button><button class="count-btn" data-action="bonus-plus" data-player="${h(p.id)}" aria-label="Ajouter 5 points de bonus à ${h(p.name)}">+</button></div>`).join('')}</div>${rulesHTML()}<div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
