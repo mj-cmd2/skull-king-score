@@ -299,9 +299,18 @@ body{background:#0c3440;color:#183f45}
 .round-tabs button:disabled{opacity:.42}
 .settings-finish{width:100%;margin-top:9px;padding:10px;border:1px solid #d5afa7;background:transparent;color:#9e4b42;border-radius:8px;font-size:12px;font-weight:800}
 
-/* Feedback after a successfully recorded round. */
-.round-feedback.toast{pointer-events:none;bottom:calc(18px + env(safe-area-inset-bottom));width:min(270px,calc(100vw - 24px));white-space:normal;text-align:center;border:1px solid #78a7a5;box-shadow:0 6px 20px #0005}
-.round-feedback .sk-stage{min-height:120px;display:grid;place-items:center;align-content:center;gap:9px;overflow:hidden}
+/* Feedback when the bids for a round are confirmed. */
+.round-feedback.toast{
+  position:fixed;inset:0;transform:none;z-index:60;
+  display:grid;place-items:center;max-width:none;padding:16px;
+  background:#081c2caa;border-radius:0;white-space:normal;text-align:center
+}
+.round-feedback .sk-stage{
+  width:min(270px,100%);min-height:144px;padding:12px;
+  display:grid;place-items:center;align-content:center;gap:9px;
+  background:var(--navy);border:1px solid #78a7a5;border-radius:16px;
+  box-shadow:0 6px 20px #0005
+}
 .round-feedback .sk-stage p{margin:0;min-height:1.4em;font-weight:700;color:#ffca84}
 .round-feedback .sk-swords,.round-feedback .sk-plank,.round-feedback .sk-pirate{display:none;position:relative;width:116px;height:90px}
 .round-feedback [data-state="over"] .sk-swords,.round-feedback [data-state="under"] .sk-plank,.round-feedback [data-state="equal"] .sk-pirate{display:block}
@@ -376,7 +385,7 @@ body{background:#0c3440;color:#183f45}
       status.textContent=message;
       toastTimer=setTimeout(()=>effect.remove(),2300);
     }
-    function showRoundFeedback(bids,tricks){
+    function showBidFeedback(bids,tricks){
       if(bids>tricks)toast('À l’abordage !','over');
       else if(bids<tricks)toast('Qui va chuter ?','under');
       else toast('Associé ou ennemi ?','equal');
@@ -724,13 +733,17 @@ body{background:#0c3440;color:#183f45}
         const wasFirstValidation=r.phase==='bids';
         r.phase='play';r.originalBids={...r.bids};
         if(wasFirstValidation)for(const p of game.players)r.harryDelta[p.id]=0;
-        reviewingBids=false;save();render(true);return;
+        reviewingBids=false;save();render(true);
+        if(wasFirstValidation){
+          const bids=eligiblePlayers(r).reduce((sum,p)=>sum+(r.bids[p.id]||0),0);
+          showBidFeedback(bids,r.number);
+        }
+        return;
       }
       if(a==='complete-round'){
         const r=activeRound();if(r.phase!=='play'||r.number!==game.currentRound||reviewingBids)return;
         const total=game.players.reduce((sum,p)=>sum+(r.tricks[p.id]||0),0)+r.kraken;
         if(total!==r.number){toast(`Plis : ${total} sur ${r.number} — corrige la saisie`);return;}
-        const bids=eligiblePlayers(r).reduce((sum,p)=>sum+(r.bids[p.id]||0),0);
         r.phase='complete';
         if(r.number===TOTAL_ROUNDS){game.finished=true;screen='final';}
         else{
@@ -741,7 +754,7 @@ body{background:#0c3440;color:#183f45}
           next.starterId=active[(index+1)%active.length]?.id;
           game.rounds.push(next);displayRound=game.currentRound;
         }
-        reviewingBids=false;save();render(true);showRoundFeedback(bids,total);return;
+        reviewingBids=false;save();render(true);return;
       }
       if(a==='open-crew'){modal={type:'crew'};$app.insertAdjacentHTML('beforeend',modalHTML());return;}
       if(a==='crew-first'){
