@@ -269,7 +269,7 @@ body{background:#0c3440;color:#183f45}
 }
 
 /* Evolution joueurs : conserve la DA et contraint la feuille au téléphone. */
-.crew-sheet{width:min(100%,345px);max-width:345px;margin-inline:auto;min-width:0;box-sizing:border-box;overflow-x:hidden}
+.crew-sheet{min-width:0;overflow-x:hidden}
 .crew-list{display:grid;gap:6px;max-height:46dvh;overflow-y:auto}
 .crew-row{display:flex;align-items:center;gap:4px;padding:5px;background:#fff9ed;border:1px solid #e8dfca;border-radius:8px;min-width:0}
 .crew-row input{flex:1;min-width:0;width:0;height:35px;font-size:16px;border:1px solid #ded5c5;border-radius:6px;padding:0 6px;color:#183d42;background:#fff}
@@ -278,7 +278,11 @@ body{background:#0c3440;color:#183f45}
 .crew-row .starter-select{color:#315d60;background:#fff9ed;border-color:#e4d4b8;display:grid;place-items:center}
 .crew-row .starter-select.selected{color:#18565b;background:#ffedc8;border-color:#dfa54d}
 .starter-swords{display:inline-block;vertical-align:middle;flex-shrink:0}
-.pirate-name .starter-swords{margin-left:4px;color:#fff;filter:drop-shadow(0 1px 1px #07383b)}
+.pirate-cards{grid-auto-rows:1fr}
+.pirate-head{min-height:20px}
+.pirate-identity{display:flex;align-items:center;gap:4px;min-width:0}
+.pirate-identity .pirate-name{margin:0}
+.pirate-identity .starter-swords{color:#18565b}
 .crew-add{display:flex;gap:6px;margin-top:9px}
 .crew-add input{flex:1;min-width:0;border:1px solid #ded5c5;border-radius:7px;background:white;font-size:16px;padding:8px;color:#183d42}
 .crew-add button{border:0;border-radius:7px;background:#f9b979;color:#173d43;padding:7px 10px;font-weight:800}
@@ -371,9 +375,15 @@ body{background:#0c3440;color:#183f45}
       const index=eligible.findIndex(p=>p.id===old?.id);
       return eligible[(index+1)%eligible.length];
     }
+    const STARTER_SWORDS = `<svg class="starter-swords" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false">
+      <g fill="currentColor">
+        <path d="M3 2c1 5 4 9 10 14l2-2C9 10 6 6 3 2Zm18 0c-1 5-4 9-10 14l-2-2c6-4 9-8 12-12Z"/>
+      </g>
+      <path d="m11 18 6-6m-4 3 6 6M13 18l-6-6m4 3-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
     function crewRow(p,i){
       const selected=firstPlayer(getCurrent())?.id===p.id;
-      return `<div class="crew-row" draggable="true" data-crew-id="${h(p.id)}"><span aria-hidden="true" title="Déplacer">☰</span><button class="starter-select ${selected?'selected':''}" data-action="crew-first" data-player="${h(p.id)}" aria-label="Choisir ${h(p.name)} pour commencer" title="Qui commence ?"><svg class="starter-swords" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M4 3l7 7-2 2-7-7 2-2zm16 0l-7 7 2 2 7-7-2-2zM9 12l-5 5m11-5l5 5M3 21l4-4m14 4l-4-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button><input data-crew-rename="${h(p.id)}" maxlength="26" aria-label="Nom de ${h(p.name)}" value="${h(p.name)}"><button data-action="crew-up" data-player="${h(p.id)}" ${i===0?'disabled':''} aria-label="Monter">↑</button><button data-action="crew-down" data-player="${h(p.id)}" ${i===game.players.length-1?'disabled':''} aria-label="Descendre">↓</button></div>`;
+      return `<div class="crew-row" draggable="true" data-crew-id="${h(p.id)}"><button class="starter-select ${selected?'selected':''}" data-action="crew-first" data-player="${h(p.id)}" aria-label="Choisir ${h(p.name)} pour commencer" title="Qui commence ?">${STARTER_SWORDS}</button><input data-crew-rename="${h(p.id)}" maxlength="26" aria-label="Nom de ${h(p.name)}" value="${h(p.name)}"><button data-action="crew-up" data-player="${h(p.id)}" ${i===0?'disabled':''} aria-label="Monter">↑</button><button data-action="crew-down" data-player="${h(p.id)}" ${i===game.players.length-1?'disabled':''} aria-label="Descendre">↓</button></div>`;
     }
     function refreshCrewList(){
       const list=$app.querySelector('.crew-list');
@@ -414,7 +424,7 @@ body{background:#0c3440;color:#183f45}
         if((p.joinedRound||1)>r.number)return '';
         const bid=r.bids[p.id]||0,tricks=r.tricks[p.id]||0;
         const n=play?tricks:bid;
-        return `<div class="pirate-card" data-card-player="${h(p.id)}"><div class="pirate-head"><div class="pirate-name">${h(p.name)}${firstPlayer(r)?.id===p.id?'<svg class="starter-swords" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M4 3l7 7-2 2-7-7 2-2zm16 0l-7 7 2 2 7-7-2-2zM9 12l-5 5m11-5l5 5M3 21l4-4m14 4l-4-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</div>${(r.bonuses[p.id]||0)?`<div class="bonus-badge ${r.bonuses[p.id]>0?'positive':'negative'}">${fmt(r.bonuses[p.id]||0)}</div>`:''}</div>
+        return `<div class="pirate-card" data-card-player="${h(p.id)}"><div class="pirate-head"><div class="pirate-identity"><div class="pirate-name">${h(p.name)}</div>${firstPlayer(r)?.id===p.id?STARTER_SWORDS:''}</div>${(r.bonuses[p.id]||0)?`<div class="bonus-badge ${r.bonuses[p.id]>0?'positive':'negative'}">${fmt(r.bonuses[p.id]||0)}</div>`:''}</div>
           <div class="pirate-card-main"><div class="card-values"><div class="card-count"><span>${play?'Plis :':'Pari :'}</span> <strong>${n}</strong></div>${play?`<div class="bet-remember">Pari : <strong>${bid}</strong></div>`:''}</div>
           ${stepper(play?'trick-minus':'bid-minus',play?'trick-plus':'bid-plus',n,{pid:p.id,max:play?r.number:999,aria:(play?'Plis':'Pari')+' de '+p.name})}</div></div>`;
       }).join('');
