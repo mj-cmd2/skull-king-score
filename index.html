@@ -270,10 +270,11 @@ body{background:#0c3440;color:#183f45}
 
 /* Evolution joueurs : conserve la DA et contraint la feuille au téléphone. */
 .crew-sheet{min-width:0;overflow-x:hidden}
-.crew-list{display:grid;gap:6px;max-height:46dvh;overflow-y:auto}
-.crew-row{display:flex;align-items:center;gap:4px;padding:5px;background:#fff9ed;border:1px solid #e8dfca;border-radius:8px;min-width:0}
+.crew-list{display:grid;gap:9px;max-height:46dvh;overflow-y:auto}
+.crew-row{display:flex;align-items:center;gap:6px;padding:7px;background:#fff9ed;border:1px solid #e8dfca;border-radius:8px;min-width:0}
 .crew-row input{flex:1;min-width:0;width:0;height:35px;font-size:16px;border:1px solid #ded5c5;border-radius:6px;padding:0 6px;color:#183d42;background:#fff}
 .crew-row button{flex-shrink:0;min-width:26px;height:31px;border:1px solid #d5e0d9;background:#ecf4ef;border-radius:6px;color:#22545c;font-weight:800}
+.crew-row [data-action="crew-up"],.crew-row [data-action="crew-down"]{background:#146d72;border-color:#146d72;color:#fff}
 .crew-row button:disabled{opacity:.3}
 .crew-row .starter-select{color:#315d60;background:#fff9ed;border-color:#e4d4b8;display:grid;place-items:center}
 .crew-row .starter-select.selected{color:#18565b;background:#ffedc8;border-color:#dfa54d}
@@ -283,10 +284,10 @@ body{background:#0c3440;color:#183f45}
 .pirate-identity{display:flex;align-items:center;gap:4px;min-width:0}
 .pirate-identity .pirate-name{margin:0}
 .pirate-identity .starter-swords{color:#18565b}
-.crew-add{display:flex;gap:6px;margin-top:9px}
+.crew-add{display:flex;gap:9px;margin-top:14px}
 .crew-add input{flex:1;min-width:0;border:1px solid #ded5c5;border-radius:7px;background:white;font-size:16px;padding:8px;color:#183d42}
-.crew-add button{border:0;border-radius:7px;background:#f9b979;color:#173d43;padding:7px 10px;font-weight:800}
-.crew-info{font-size:11px;color:#52706a;margin:8px 0}
+.crew-add button{border:0;border-radius:7px;background:#f9b979;color:#173d43;width:38px;min-width:38px;padding:7px;font-size:21px;font-weight:800}
+.crew-info{font-size:11px;color:#52706a;margin:11px 0}
 .crew-setup-starter{margin:8px 0 12px;padding:9px;background:#fff8e9;border:1px solid #e7d8b8;border-radius:8px;color:#21434a}
 .crew-setup-starter label{display:block;font-weight:800;font-size:11px;margin-bottom:5px}
 .crew-setup-starter select{width:100%;height:35px;border:1px solid #dfcfb3;border-radius:7px;background:white;color:#21434a;font-size:16px}
@@ -338,7 +339,7 @@ body{background:#0c3440;color:#183f45}
 .round-feedback [data-state="equal"] .sk-pirate i+i{animation:sk-wink .8s ease-in-out both}
 @keyframes sk-wink{35%,60%{transform:scaleY(.14)}}
 @media(prefers-reduced-motion:reduce){.round-feedback *{animation:none!important}.round-feedback [data-state="equal"] .sk-pirate i+i{transform:scaleY(.14)}}
-.crew-starter-legend{display:flex;align-items:center;gap:6px;margin-top:3px}.round-feedback .sk-dismiss{font-size:26px}
+.crew-starter-legend{display:flex;align-items:center;gap:7px;margin-top:8px;margin-bottom:12px}.round-feedback .sk-dismiss{font-size:26px}
   </style>
 </head>
 <body>
@@ -541,7 +542,7 @@ body{background:#0c3440;color:#183f45}
 
     function modalHTML(){
       if(!modal)return'';
-      if(modal.type==='crew')return `<div class="modal-backdrop sheet-wrap"><section class="sheet crew-sheet" role="dialog" aria-modal="true" aria-label="Gérer les joueurs"><div class="sheet-head"><h2>Gérer les joueurs</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="crew-list">${game.players.map(crewRow).join('')}</div><div class="crew-add"><input data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+ Ajouter</button></div><p class="crew-info">Nouveau joueur : entre avec 0 points. <span data-crew-count>${game.players.length}/10</span></p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence le tour</span></p><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
+      if(modal.type==='crew')return `<div class="modal-backdrop sheet-wrap"><section class="sheet crew-sheet" role="dialog" aria-modal="true" aria-label="Gérer les joueurs"><div class="sheet-head"><h2>Gérer les joueurs</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="crew-list">${game.players.map(crewRow).join('')}</div><div class="crew-add"><input data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" aria-label="Ajouter un joueur" title="Ajouter un joueur" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+</button></div><p class="crew-info">Nouveau joueur : entre avec 0 points. <span data-crew-count>${game.players.length}/10</span></p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence le tour</span></p><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
       if(modal.type==='bonus-list'){
         const r=activeRound();
         return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Bonus des joueurs"><div class="sheet-head"><h2>💰 Bonus</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="people-modal">${game.players.map(p=>`<div class="people-modal-row"><span class="people-modal-name">${h(p.name)}</span><span class="people-modal-value">${fmt(r.bonuses[p.id]||0)}</span><button class="count-btn" data-action="bonus-minus" data-player="${h(p.id)}" aria-label="Retirer 5 points de bonus à ${h(p.name)}">−</button><button class="count-btn" data-action="bonus-plus" data-player="${h(p.id)}" aria-label="Ajouter 5 points de bonus à ${h(p.name)}">+</button></div>`).join('')}</div>${rulesHTML()}<div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
