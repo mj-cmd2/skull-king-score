@@ -287,6 +287,13 @@ body{background:#0c3440;color:#183f45}
 .crew-setup-starter label{display:block;font-weight:800;font-size:11px;margin-bottom:5px}
 .crew-setup-starter select{width:100%;height:35px;border:1px solid #dfcfb3;border-radius:7px;background:white;color:#21434a;font-size:16px}
 
+
+/* Navigation Paris/Plis, alignée sur les styles existants. */
+.round-tabs{display:flex;justify-content:center;gap:6px;margin:1px 0 6px}
+.round-tabs button{font:800 11px system-ui;border:1px solid #a1cdc4;background:#0d464d;color:#d9f6ec;padding:5px 12px;border-radius:7px;min-width:76px}
+.round-tabs button.active{background:#ffcb83;border-color:#ffcb83;color:#173c42}
+.round-tabs button:disabled{opacity:.42}
+.settings-finish{width:100%;margin-top:9px;padding:10px;border:1px solid #d5afa7;background:transparent;color:#9e4b42;border-radius:8px;font-size:12px;font-weight:800}
   </style>
 </head>
 <body>
@@ -424,17 +431,18 @@ body{background:#0c3440;color:#183f45}
       const idx=game.rounds.findIndex(x=>x.number===r.number),prev=game.rounds[idx-1],next=game.rounds[idx+1];
       const totalBids=eligiblePlayers(r).reduce((sum,p)=>sum+(r.bids[p.id]||0),0);
       const phaseLabel=`Paris ${totalBids} sur ${r.number}`;
-      const canGoBack=reviewingBids||r.phase==='play'||Boolean(prev);
-      const leftAction=(r.phase==='play'&&!reviewingBids)?'back-to-bids':'view-round';
-      const leftRound=reviewingBids?(prev?.number||0):(prev?.number||0);
+      const canGoBack=Boolean(prev);
+      const leftAction='view-round';
+      const leftRound=prev?.number||0;
       const cards=playerCards(r,play);
       const rounds=game.rounds.filter(x=>x.number<=r.number);
       const table=`<div class="scores-scroll"><table class="score-grid"><thead><tr><th class="round-col">Tour</th>${rankedPlayers.map(p=>`<th title="${h(p.name)}">${h(p.name)}</th>`).join('')}</tr><tr class="totals"><th>Total</th>${rankedPlayers.map(p=>`<th class="${totals[p.id]===maxScore?'leader':''}">${totals[p.id]}</th>`).join('')}</tr></thead><tbody>${rounds.map(x=>`<tr class="${x.number===r.number?'current-round':''}"><th>${x.number}</th>${rankedPlayers.map(p=>`<td>${x.phase==='complete'?roundScore(x,p.id).total:'-'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
       return `${topbar(`<button class="top-action" data-action="open-crew">Joueurs</button><button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres des bonus" title="Paramètres">⚙</button>`)}
-       <main class="view game-purple" style="--nplayers:${game.players.length}"><section class="action-board" data-player-count="${game.players.length}"><div class="turn-title"><button class="turn-nav" aria-label="Manche précédente" data-action="${leftAction}" data-round="${leftRound}" ${!canGoBack?'disabled':''}>‹</button><div><b>Tour ${r.number}</b><span data-phase-label> — ${phaseLabel}</span></div><button class="turn-nav" aria-label="Manche suivante" data-action="${reviewingBids?'back-to-play':'view-round'}" data-round="${next?.number||0}" ${!next&&!reviewingBids?'disabled':''}>›</button></div>
+       <main class="view game-purple" style="--nplayers:${game.players.length}"><section class="action-board" data-player-count="${game.players.length}"><div class="turn-title"><button class="turn-nav" aria-label="Manche précédente" data-action="${leftAction}" data-round="${leftRound}" ${!canGoBack?'disabled':''}>‹</button><div><b>Tour ${r.number}</b><span data-phase-label> — ${phaseLabel}</span></div><button class="turn-nav" aria-label="Manche suivante" data-action="view-round" data-round="${next?.number||0}" ${!next?'disabled':''}>›</button></div>
+       <div class="round-tabs" role="tablist" aria-label="Paris et plis de la manche"><button role="tab" data-action="phase-bids" class="${!play?'active':''}" aria-selected="${!play}">Paris</button><button role="tab" data-action="phase-tricks" class="${play?'active':''}" aria-selected="${play}" ${r.phase==='bids'?'disabled':''}>Plis</button></div>
        <div class="pirate-cards">${cards}</div>
        <div class="board-controls">${play?`<div class="kraken-small"><span>🐙 Kraken</span>${stepper('kraken-minus','kraken-plus',r.kraken,{max:99,aria:'Kraken'})}</div><div class="board-tools"><button class="board-tool" data-action="open-harry-list">Harry</button><button class="board-tool" data-action="open-bonus-list">💰 Bonus</button></div>`:'<span class="bet-note">Choisissez les paris de chaque joueur</span>'}
-       </div><div class="board-actions">${past?`<button class="gold-action" data-action="current">Manche ${game.currentRound} ↗</button>`:!play?`<button class="gold-action" data-action="save-bids">${reviewingBids?'Enregistrer les paris':'Valider les paris'}</button>`:r.phase==='play'?`<button class="gold-action" data-action="complete-round" ${!canComplete?'disabled':''}>Valider la manche</button>`:`<button class="gold-action" data-action="current">Manche en cours</button>`}</div></section>
+       </div><div class="board-actions">${past&&!play?`<button class="gold-action" data-action="save-past-bids">Enregistrer les paris</button>`:past?`<button class="gold-action" data-action="current">Manche ${game.currentRound} ↗</button>`:!play?`<button class="gold-action" data-action="save-bids">${reviewingBids?'Enregistrer les paris':'Valider les paris'}</button>`:r.phase==='play'?`<button class="gold-action" data-action="complete-round" ${!canComplete?'disabled':''}>Valider la manche</button>`:`<button class="gold-action" data-action="current">Manche en cours</button>`}</div></section>
        <section class="score-board">${table}</section>
        </main>`;
     }
@@ -453,7 +461,7 @@ body{background:#0c3440;color:#183f45}
       }
       if(modal.type==='settings'){
         const r=activeRound();
-        return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="sheet-head"><h2>⚙ Paramètres</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><p>Cette règle s'applique à tous les joueurs et à toutes les manches de la partie.</p><label class="settings-global"><span><strong>Compter les bonus même si le pari est raté</strong><small>Si désactivé, les bonus comptent uniquement lorsque le pari est réussi.</small></span><input type="checkbox" data-global-bonus ${game.allowFailedBonusGlobal?'checked':''} aria-label="Compter les bonus même si le pari est raté"></label><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
+        return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="sheet-head"><h2>⚙ Paramètres</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><p>Cette règle s'applique à tous les joueurs et à toutes les manches de la partie.</p><label class="settings-global"><span><strong>Compter les bonus même si le pari est raté</strong><small>Si désactivé, les bonus comptent uniquement lorsque le pari est réussi.</small></span><input type="checkbox" data-global-bonus ${game.allowFailedBonusGlobal?'checked':''} aria-label="Compter les bonus même si le pari est raté"></label><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button><button class="settings-finish" data-action="open-finish">Terminer la partie</button></div></section></div>`;
       }
       if(modal.type==='harry-list'){
         const r=activeRound();
@@ -630,15 +638,25 @@ body{background:#0c3440;color:#183f45}
       if(a==='add-player'){if(draftNames.length<10)draftNames.push('');setupStarterIndex=Math.min(setupStarterIndex,draftNames.length-1);render();return;}
       if(a==='remove-player'){if(draftNames.length>2){const i=Number(button.dataset.index);draftNames.splice(i,1);if(setupStarterIndex>=i)setupStarterIndex=Math.min(setupStarterIndex,draftNames.length-1);}render();return;}
       if(a==='start'){createGame(draftNames);return;}
+      if(a==='phase-bids'){reviewingBids=activeRound()?.phase!=='bids';render();return;}
+      if(a==='phase-tricks'){if(activeRound()?.phase==='bids')return;reviewingBids=false;render();return;}
       if(a==='back-to-bids'){reviewingBids=true;render(true);return;}
       if(a==='back-to-play'){reviewingBids=false;render(true);return;}
       if(a==='view-round'){const n=Number(button.dataset.round);if(game.rounds.some(r=>r.number===n)){reviewingBids=false;displayRound=n;render(true);}return;}
       if(a==='current'){reviewingBids=false;displayRound=game.currentRound;render(true);return;}
       if(['bid-minus','bid-plus','trick-minus','trick-plus','bonus-minus','bonus-plus','kraken-minus','kraken-plus','harry-minus','harry-plus'].includes(a)){modifyCounter(a,pid);return;}
+      if(a==='save-past-bids'){
+        const r=activeRound();
+        if(r?.phase!=='complete'||r.number===game.currentRound||!reviewingBids)return;
+        // Correct bets and recalculate scores; keep recorded tricks, Kraken and bonus unchanged.
+        r.originalBids={...r.bids};
+        reviewingBids=false;save();render();return;
+      }
       if(a==='save-bids'){
         const r=activeRound();if((r.phase!=='bids'&&!reviewingBids)||r.number!==game.currentRound)return;
+        const wasFirstValidation=r.phase==='bids';
         r.phase='play';r.originalBids={...r.bids};
-        for(const p of game.players)r.harryDelta[p.id]=0;
+        if(wasFirstValidation)for(const p of game.players)r.harryDelta[p.id]=0;
         reviewingBids=false;save();render(true);return;
       }
       if(a==='complete-round'){
