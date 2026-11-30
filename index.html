@@ -277,7 +277,7 @@ body{background:#0c3440;color:#183f45}
 .crew-row button:disabled{opacity:.3}
 .crew-row .starter-select{color:#315d60;background:#fff9ed;border-color:#e4d4b8;display:grid;place-items:center}
 .crew-row .starter-select.selected{color:#18565b;background:#ffedc8;border-color:#dfa54d}
-.starter-swords{display:inline-block;vertical-align:middle;flex-shrink:0}
+.starter-swords{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex-shrink:0;font:normal 16px/1 system-ui,sans-serif;min-width:19px;min-height:19px;border-radius:4px;background:#fff2d6;color:#21434a}
 .pirate-cards{grid-auto-rows:1fr}
 .pirate-head{min-height:20px}
 .pirate-identity{display:flex;align-items:center;gap:4px;min-width:0}
@@ -306,11 +306,14 @@ body{background:#0c3440;color:#183f45}
   background:#081c2caa;border-radius:0;white-space:normal;text-align:center
 }
 .round-feedback .sk-stage{
+   position:relative;
   width:min(270px,100%);min-height:144px;padding:12px;
   display:grid;place-items:center;align-content:center;gap:9px;
   background:var(--navy);border:1px solid #78a7a5;border-radius:16px;
   box-shadow:0 6px 20px #0005
 }
+.round-feedback .sk-dismiss{position:absolute;top:7px;right:7px;display:grid;place-items:center;width:32px;height:32px;border:1px solid #78a7a5;border-radius:8px;background:#1a4550;color:#fff;font-size:23px;line-height:1;cursor:pointer;touch-action:manipulation}
+.round-feedback .sk-dismiss:focus-visible{outline:2px solid #ffca84;outline-offset:2px}
 .round-feedback .sk-stage p{margin:0;min-height:1.4em;font-weight:700;color:#ffca84}
 .round-feedback .sk-swords,.round-feedback .sk-plank,.round-feedback .sk-pirate{display:none;position:relative;width:116px;height:90px}
 .round-feedback [data-state="over"] .sk-swords,.round-feedback [data-state="under"] .sk-plank,.round-feedback [data-state="equal"] .sk-pirate{display:block}
@@ -371,6 +374,18 @@ body{background:#0c3440;color:#183f45}
       if(result){
         const stage=document.createElement('div');
         stage.className='sk-stage';
+        const dismiss=document.createElement('button');
+        dismiss.type='button';
+        dismiss.className='sk-dismiss';
+        dismiss.textContent='↗';
+        dismiss.setAttribute('aria-label',"Fermer l'animation");
+        const closeFeedback=()=>{
+          clearTimeout(toastTimer);
+          effect.remove();
+        };
+        dismiss.addEventListener('click',closeFeedback);
+        effect.addEventListener('click',e=>{if(e.target===effect)closeFeedback();});
+        stage.append(dismiss);
         stage.dataset.state=result;
         const scene=document.createElement('div');
         scene.className={over:'sk-swords',under:'sk-plank',equal:'sk-pirate'}[result];
@@ -441,12 +456,7 @@ body{background:#0c3440;color:#183f45}
       const index=eligible.findIndex(p=>p.id===old?.id);
       return eligible[(index+1)%eligible.length];
     }
-    const STARTER_SWORDS = `<svg class="starter-swords" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false">
-      <g fill="currentColor">
-        <path d="M3 2c1 5 4 9 10 14l2-2C9 10 6 6 3 2Zm18 0c-1 5-4 9-10 14l-2-2c6-4 9-8 12-12Z"/>
-      </g>
-      <path d="m11 18 6-6m-4 3 6 6M13 18l-6-6m4 3-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-    </svg>`;
+    const STARTER_SWORDS = '<span class="starter-swords" aria-hidden="true">⚔️</span>';
     function crewRow(p,i){
       const selected=firstPlayer(getCurrent())?.id===p.id;
       return `<div class="crew-row" draggable="true" data-crew-id="${h(p.id)}"><button class="starter-select ${selected?'selected':''}" data-action="crew-first" data-player="${h(p.id)}" aria-label="Choisir ${h(p.name)} pour commencer" title="Qui commence ?">${STARTER_SWORDS}</button><input data-crew-rename="${h(p.id)}" maxlength="26" aria-label="Nom de ${h(p.name)}" value="${h(p.name)}"><button data-action="crew-up" data-player="${h(p.id)}" ${i===0?'disabled':''} aria-label="Monter">↑</button><button data-action="crew-down" data-player="${h(p.id)}" ${i===game.players.length-1?'disabled':''} aria-label="Descendre">↓</button></div>`;
