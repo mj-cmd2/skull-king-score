@@ -267,6 +267,26 @@ body{background:#0c3440;color:#183f45}
 .action-board[data-player-count="10"] .pirate-card .stepper-mini{
   flex-shrink:0;
 }
+
+/* Evolution joueurs : conserve la DA et contraint la feuille au téléphone. */
+.crew-sheet{width:min(100%,345px);max-width:345px;margin-inline:auto;min-width:0;box-sizing:border-box;overflow-x:hidden}
+.crew-list{display:grid;gap:6px;max-height:46dvh;overflow-y:auto}
+.crew-row{display:flex;align-items:center;gap:4px;padding:5px;background:#fff9ed;border:1px solid #e8dfca;border-radius:8px;min-width:0}
+.crew-row input{flex:1;min-width:0;width:0;height:35px;font-size:16px;border:1px solid #ded5c5;border-radius:6px;padding:0 6px;color:#183d42;background:#fff}
+.crew-row button{flex-shrink:0;min-width:26px;height:31px;border:1px solid #d5e0d9;background:#ecf4ef;border-radius:6px;color:#22545c;font-weight:800}
+.crew-row button:disabled{opacity:.3}
+.crew-row .starter-select{color:#315d60;background:#fff9ed;border-color:#e4d4b8;display:grid;place-items:center}
+.crew-row .starter-select.selected{color:#18565b;background:#ffedc8;border-color:#dfa54d}
+.starter-swords{display:inline-block;vertical-align:middle;flex-shrink:0}
+.pirate-name .starter-swords{margin-left:4px;color:#fff;filter:drop-shadow(0 1px 1px #07383b)}
+.crew-add{display:flex;gap:6px;margin-top:9px}
+.crew-add input{flex:1;min-width:0;border:1px solid #ded5c5;border-radius:7px;background:white;font-size:16px;padding:8px;color:#183d42}
+.crew-add button{border:0;border-radius:7px;background:#f9b979;color:#173d43;padding:7px 10px;font-weight:800}
+.crew-info{font-size:11px;color:#52706a;margin:8px 0}
+.crew-setup-starter{margin:8px 0 12px;padding:9px;background:#fff8e9;border:1px solid #e7d8b8;border-radius:8px;color:#21434a}
+.crew-setup-starter label{display:block;font-weight:800;font-size:11px;margin-bottom:5px}
+.crew-setup-starter select{width:100%;height:35px;border:1px solid #dfcfb3;border-radius:7px;background:white;color:#21434a;font-size:16px}
+
   </style>
 </head>
 <body>
@@ -285,6 +305,8 @@ body{background:#0c3440;color:#183f45}
     let draftNames=['',''];
     let modal=null;
     let toastTimer=null;
+    let setupStarterIndex=0;
+    let movingCrewId=null;
 
     const h=(s)=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;');
     const id=()=>Math.random().toString(36).slice(2,10);
@@ -299,11 +321,13 @@ body{background:#0c3440;color:#183f45}
     }
     function blankGame(names) {
       const players=names.map(name=>({id:id(),name:name.trim()}));
-      return {version:3,players,rounds:[newRound(1,players)],currentRound:1,finished:false,allowFailedBonusGlobal:true,created:Date.now()};
+      return {version:3,players:players.map(p=>({...p,joinedRound:1})),rounds:[newRound(1,players)],currentRound:1,finished:false,allowFailedBonusGlobal:true,created:Date.now()};
     }
     function activeRound(){return game?.rounds.find(r=>r.number===displayRound);}
     function getCurrent(){return game?.rounds.find(r=>r.number===game.currentRound);}
     function roundScore(r,pid){
+      const joined=game.players.find(p=>p.id===pid)?.joinedRound||1;
+      if(r.number<joined)return {base:0,bonus:0,total:0,success:false};
       const bid=r.bids[pid]||0, tricks=r.tricks[pid]||0;
       const success=bid===tricks;
       const base=bid===0?(success?1:-1)*r.number*10:(success?bid*20:-10*Math.abs(bid-tricks));
@@ -324,7 +348,40 @@ body{background:#0c3440;color:#183f45}
     function createGame(names){
       if(names.length<2||names.length>MAX_PLAYERS||names.some(s=>!s.trim())){toast('Ajoute entre 2 et 10 prénoms.');return;}
       game=blankGame(names);
+      game.rounds[0].starterId=game.players[Math.min(setupStarterIndex,game.players.length-1)].id;
       screen='game';displayRound=1;reviewingBids=false;save();render(true);
+    }
+
+    function eligiblePlayers(r){return game.players.filter(p=>(p.joinedRound||1)<=r.number);}
+    function firstPlayer(r){
+      if(!r)return null;
+      const eligible=eligiblePlayers(r);
+      if(!eligible.length)return null;
+      const selected=eligible.find(p=>p.id===r.starterId);
+      if(selected)return selected;
+      const prior=game.rounds.find(x=>x.number===r.number-1);
+      const old=prior?firstPlayer(prior):null;
+      const index=eligible.findIndex(p=>p.id===old?.id);
+      return eligible[(index+1)%eligible.length];
+    }
+    function crewRow(p,i){
+      const selected=firstPlayer(getCurrent())?.id===p.id;
+      return `<div class="crew-row" draggable="true" data-crew-id="${h(p.id)}"><span aria-hidden="true" title="Déplacer">☰</span><button class="starter-select ${selected?'selected':''}" data-action="crew-first" data-player="${h(p.id)}" aria-label="Choisir ${h(p.name)} pour commencer" title="Qui commence ?"><svg class="starter-swords" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M4 3l7 7-2 2-7-7 2-2zm16 0l-7 7 2 2 7-7-2-2zM9 12l-5 5m11-5l5 5M3 21l4-4m14 4l-4-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button><input data-crew-rename="${h(p.id)}" maxlength="26" aria-label="Nom de ${h(p.name)}" value="${h(p.name)}"><button data-action="crew-up" data-player="${h(p.id)}" ${i===0?'disabled':''} aria-label="Monter">↑</button><button data-action="crew-down" data-player="${h(p.id)}" ${i===game.players.length-1?'disabled':''} aria-label="Descendre">↓</button></div>`;
+    }
+    function refreshCrewList(){
+      const list=$app.querySelector('.crew-list');
+      if(!list)return;
+      list.innerHTML=game.players.map(crewRow).join('');
+      const count=$app.querySelector('[data-crew-count]');
+      if(count)count.textContent=game.players.length+'/10';
+      const add=$app.querySelector('[data-action="crew-add"]');
+      if(add)add.disabled=game.players.length>=MAX_PLAYERS;
+    }
+    function moveCrew(pid,to){
+      const from=game.players.findIndex(p=>p.id===pid);
+      if(from<0||to<0||to>=game.players.length||from===to)return;
+      const [moved]=game.players.splice(from,1);game.players.splice(to,0,moved);
+      save();refreshCrewList();
     }
     function topbar(action=''){
       return `<header class="topbar"><div class="brand"><button type="button" class="brand-icon brand-home" data-action="home" aria-label="Retour à l’accueil" title="Accueil">☠</button><div><div class="brand-name">Skull King</div><div class="brand-sub">À l'abordage !</div></div></div>${action}</header>`;
@@ -336,7 +393,7 @@ body{background:#0c3440;color:#183f45}
     }
 
     function setup(){
-      return `${topbar()}<main class="view"><div class="setup-scroll" aria-label="Ajouter les joueurs"><div class="setup-head"><span class="eyebrow">Nouvelle partie</span><h1>Votre équipage</h1><p><span class="setup-count">Entre 2 et 10 joueurs</span> · <span class="setup-count">${draftNames.length}/10 joueurs ajoutés</span></p></div><div>${draftNames.map((name,i)=>`<div class="field-row"><span class="field-index">${i+1}.</span><input class="field-input" data-name-index="${i}" aria-label="Prénom du joueur ${i+1}" placeholder="Nom du pirate" maxlength="26" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="${i===draftNames.length-1?'done':'next'}" value="${h(name)}"><button class="remove-btn" aria-label="Supprimer joueur ${i+1}" data-action="remove-player" data-index="${i}" ${draftNames.length<=2?'disabled':''}>×</button></div>`).join('')}</div><button class="btn btn-soft add-player" data-action="add-player" ${draftNames.length===10?'disabled':''}>+ Ajouter un joueur</button></div><footer class="footer-dock"><button class="btn btn-primary" data-action="start">Commencer la partie →</button></footer></main>`;
+      return `${topbar()}<main class="view"><div class="setup-scroll" aria-label="Ajouter les joueurs"><div class="setup-head"><span class="eyebrow">Nouvelle partie</span><h1>Votre équipage</h1><p><span class="setup-count">Entre 2 et 10 joueurs</span> · <span class="setup-count">${draftNames.length}/10 joueurs ajoutés</span></p></div><div>${draftNames.map((name,i)=>`<div class="field-row"><span class="field-index">${i+1}.</span><input class="field-input" data-name-index="${i}" aria-label="Prénom du joueur ${i+1}" placeholder="Nom du pirate" maxlength="26" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="${i===draftNames.length-1?'done':'next'}" value="${h(name)}"><button class="remove-btn" aria-label="Supprimer joueur ${i+1}" data-action="remove-player" data-index="${i}" ${draftNames.length<=2?'disabled':''}>×</button></div>`).join('')}</div><button class="btn btn-soft add-player" data-action="add-player" ${draftNames.length===10?'disabled':''}>+ Ajouter un joueur</button><div class="crew-setup-starter"><label for="crew-first-input">Qui commence la première manche ?</label><select id="crew-first-input" data-setup-first>${draftNames.map((name,i)=>`<option value="${i}" ${setupStarterIndex===i?'selected':''}>${h(name.trim()||'Joueur '+(i+1))}</option>`).join('')}</select></div></div><footer class="footer-dock"><button class="btn btn-primary" data-action="start">Commencer la partie →</button></footer></main>`;
     }
 
     function stepper(actionMinus,actionPlus,value,options={}){
@@ -347,16 +404,17 @@ body{background:#0c3440;color:#183f45}
     // Build only the player controls, without reconstructing the score table.
     function playerCards(r,play){
       return game.players.map(p=>{
+        if((p.joinedRound||1)>r.number)return '';
         const bid=r.bids[p.id]||0,tricks=r.tricks[p.id]||0;
         const n=play?tricks:bid;
-        return `<div class="pirate-card" data-card-player="${h(p.id)}"><div class="pirate-head"><div class="pirate-name">${h(p.name)}</div>${(r.bonuses[p.id]||0)?`<div class="bonus-badge ${r.bonuses[p.id]>0?'positive':'negative'}">${fmt(r.bonuses[p.id]||0)}</div>`:''}</div>
+        return `<div class="pirate-card" data-card-player="${h(p.id)}"><div class="pirate-head"><div class="pirate-name">${h(p.name)}${firstPlayer(r)?.id===p.id?'<svg class="starter-swords" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M4 3l7 7-2 2-7-7 2-2zm16 0l-7 7 2 2 7-7-2-2zM9 12l-5 5m11-5l5 5M3 21l4-4m14 4l-4-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</div>${(r.bonuses[p.id]||0)?`<div class="bonus-badge ${r.bonuses[p.id]>0?'positive':'negative'}">${fmt(r.bonuses[p.id]||0)}</div>`:''}</div>
           <div class="pirate-card-main"><div class="card-values"><div class="card-count"><span>${play?'Plis :':'Pari :'}</span> <strong>${n}</strong></div>${play?`<div class="bet-remember">Pari : <strong>${bid}</strong></div>`:''}</div>
           ${stepper(play?'trick-minus':'bid-minus',play?'trick-plus':'bid-plus',n,{pid:p.id,max:play?r.number:999,aria:(play?'Plis':'Pari')+' de '+p.name})}</div></div>`;
       }).join('');
     }
     function gamePage(){
       const r=activeRound(),past=r.number!==game.currentRound,play=r.phase!=='bids'&&!reviewingBids;
-      const tricksDone=game.players.reduce((sum,p)=>sum+(r.tricks[p.id]||0),0);
+      const tricksDone=eligiblePlayers(r).reduce((sum,p)=>sum+(r.tricks[p.id]||0),0);
       const tricksAccounted=tricksDone+r.kraken;
       const canComplete=tricksAccounted===r.number;
       const complete=game.rounds.filter(x=>x.phase==='complete');
@@ -364,7 +422,7 @@ body{background:#0c3440;color:#183f45}
       const maxScore=Math.max(...Object.values(totals));
       const rankedPlayers=[...game.players].sort((a,b)=>totals[b.id]-totals[a.id]||game.players.indexOf(a)-game.players.indexOf(b));
       const idx=game.rounds.findIndex(x=>x.number===r.number),prev=game.rounds[idx-1],next=game.rounds[idx+1];
-      const totalBids=game.players.reduce((sum,p)=>sum+(r.bids[p.id]||0),0);
+      const totalBids=eligiblePlayers(r).reduce((sum,p)=>sum+(r.bids[p.id]||0),0);
       const phaseLabel=`Paris ${totalBids} sur ${r.number}`;
       const canGoBack=reviewingBids||r.phase==='play'||Boolean(prev);
       const leftAction=(r.phase==='play'&&!reviewingBids)?'back-to-bids':'view-round';
@@ -372,7 +430,7 @@ body{background:#0c3440;color:#183f45}
       const cards=playerCards(r,play);
       const rounds=game.rounds.filter(x=>x.number<=r.number);
       const table=`<div class="scores-scroll"><table class="score-grid"><thead><tr><th class="round-col">Tour</th>${rankedPlayers.map(p=>`<th title="${h(p.name)}">${h(p.name)}</th>`).join('')}</tr><tr class="totals"><th>Total</th>${rankedPlayers.map(p=>`<th class="${totals[p.id]===maxScore?'leader':''}">${totals[p.id]}</th>`).join('')}</tr></thead><tbody>${rounds.map(x=>`<tr class="${x.number===r.number?'current-round':''}"><th>${x.number}</th>${rankedPlayers.map(p=>`<td>${x.phase==='complete'?roundScore(x,p.id).total:'-'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-      return `${topbar(`<button class="top-action" data-action="open-finish">Terminer</button><button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres des bonus" title="Paramètres">⚙</button>`)}
+      return `${topbar(`<button class="top-action" data-action="open-crew">Joueurs</button><button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres des bonus" title="Paramètres">⚙</button>`)}
        <main class="view game-purple" style="--nplayers:${game.players.length}"><section class="action-board" data-player-count="${game.players.length}"><div class="turn-title"><button class="turn-nav" aria-label="Manche précédente" data-action="${leftAction}" data-round="${leftRound}" ${!canGoBack?'disabled':''}>‹</button><div><b>Tour ${r.number}</b><span data-phase-label> — ${phaseLabel}</span></div><button class="turn-nav" aria-label="Manche suivante" data-action="${reviewingBids?'back-to-play':'view-round'}" data-round="${next?.number||0}" ${!next&&!reviewingBids?'disabled':''}>›</button></div>
        <div class="pirate-cards">${cards}</div>
        <div class="board-controls">${play?`<div class="kraken-small"><span>🐙 Kraken</span>${stepper('kraken-minus','kraken-plus',r.kraken,{max:99,aria:'Kraken'})}</div><div class="board-tools"><button class="board-tool" data-action="open-harry-list">Harry</button><button class="board-tool" data-action="open-bonus-list">💰 Bonus</button></div>`:'<span class="bet-note">Choisissez les paris de chaque joueur</span>'}
@@ -388,6 +446,7 @@ body{background:#0c3440;color:#183f45}
 
     function modalHTML(){
       if(!modal)return'';
+      if(modal.type==='crew')return `<div class="modal-backdrop sheet-wrap"><section class="sheet crew-sheet" role="dialog" aria-modal="true" aria-label="Gérer les joueurs"><div class="sheet-head"><h2>Gérer les joueurs</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="crew-list">${game.players.map(crewRow).join('')}</div><div class="crew-add"><input data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+ Ajouter</button></div><p class="crew-info">Nouveau joueur : entre avec 0 points. <span data-crew-count>${game.players.length}/10</span></p><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
       if(modal.type==='bonus-list'){
         const r=activeRound();
         return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Bonus des joueurs"><div class="sheet-head"><h2>💰 Bonus</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="people-modal">${game.players.map(p=>`<div class="people-modal-row"><span class="people-modal-name">${h(p.name)}</span><span class="people-modal-value">${fmt(r.bonuses[p.id]||0)}</span><button class="count-btn" data-action="bonus-minus" data-player="${h(p.id)}" aria-label="Retirer 5 points de bonus à ${h(p.name)}">−</button><button class="count-btn" data-action="bonus-plus" data-player="${h(p.id)}" aria-label="Ajouter 5 points de bonus à ${h(p.name)}">+</button></div>`).join('')}</div>${rulesHTML()}<div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
@@ -532,9 +591,17 @@ body{background:#0c3440;color:#183f45}
     $app.addEventListener('input',(e)=>{
       if(e.target.matches('[data-name-index]')){
         draftNames[Number(e.target.dataset.nameIndex)]=e.target.value;
+        const option=$app.querySelector('[data-setup-first]')?.options[Number(e.target.dataset.nameIndex)];
+        if(option)option.textContent=e.target.value.trim()||'Joueur '+(Number(e.target.dataset.nameIndex)+1);
       }
     });
     // Keep the mobile keyboard open when moving to the next pirate name.
+    $app.addEventListener('input',(e)=>{
+      if(e.target.matches('[data-crew-rename]')){
+        const p=game?.players.find(x=>x.id===e.target.dataset.crewRename);
+        if(p){p.name=e.target.value;save();}
+      }
+    });
     $app.addEventListener('keydown',(e)=>{
       if(e.key!=='Enter'||!e.target.matches('[data-name-index]'))return;
       const current=Number(e.target.dataset.nameIndex);
@@ -543,6 +610,8 @@ body{background:#0c3440;color:#183f45}
       else{e.preventDefault();e.target.blur();}
     });
     $app.addEventListener('change',(e)=>{
+      if(e.target.matches('[data-setup-first]')){setupStarterIndex=Number(e.target.value)||0;return;}
+
       if(e.target.matches('[data-global-bonus]')){
         game.allowFailedBonusGlobal=e.target.checked;
         save();render();
@@ -554,12 +623,12 @@ body{background:#0c3440;color:#183f45}
       if(a==='home'){screen='home';modal=null;render(true);return;}
       if(a==='setup'){
         if(game&&!game.finished&&screen!=='setup') {modal={type:'replace',next:'setup'};render();return;}
-        draftNames=['',''];screen='setup';modal=null;render(true);return;
+        draftNames=['',''];setupStarterIndex=0;screen='setup';modal=null;render(true);return;
       }
 
       if(a==='resume'){screen='game';displayRound=game.currentRound;reviewingBids=false;render(true);return;}
-      if(a==='add-player'){if(draftNames.length<10)draftNames.push('');render();return;}
-      if(a==='remove-player'){if(draftNames.length>2)draftNames.splice(Number(button.dataset.index),1);render();return;}
+      if(a==='add-player'){if(draftNames.length<10)draftNames.push('');setupStarterIndex=Math.min(setupStarterIndex,draftNames.length-1);render();return;}
+      if(a==='remove-player'){if(draftNames.length>2){const i=Number(button.dataset.index);draftNames.splice(i,1);if(setupStarterIndex>=i)setupStarterIndex=Math.min(setupStarterIndex,draftNames.length-1);}render();return;}
       if(a==='start'){createGame(draftNames);return;}
       if(a==='back-to-bids'){reviewingBids=true;render(true);return;}
       if(a==='back-to-play'){reviewingBids=false;render(true);return;}
@@ -578,8 +647,36 @@ body{background:#0c3440;color:#183f45}
         if(total!==r.number){toast(`Plis : ${total} sur ${r.number} — corrige la saisie`);return;}
         r.phase='complete';
         if(r.number===TOTAL_ROUNDS){game.finished=true;screen='final';}
-        else{game.currentRound=r.number+1;game.rounds.push(newRound(game.currentRound,game.players));displayRound=game.currentRound;}
+        else{
+          const previous=firstPlayer(r);
+          game.currentRound=r.number+1;
+          const next=newRound(game.currentRound,game.players);
+          const active=eligiblePlayers(next),index=active.findIndex(p=>p.id===previous?.id);
+          next.starterId=active[(index+1)%active.length]?.id;
+          game.rounds.push(next);displayRound=game.currentRound;
+        }
         reviewingBids=false;save();render(true);return;
+      }
+      if(a==='open-crew'){modal={type:'crew'};$app.insertAdjacentHTML('beforeend',modalHTML());return;}
+      if(a==='crew-first'){
+        const r=getCurrent();
+        if(r&&eligiblePlayers(r).some(p=>p.id===pid)){r.starterId=pid;save();refreshCrewList();}
+        return;
+      }
+      if(a==='crew-up'||a==='crew-down'){
+        const i=game.players.findIndex(p=>p.id===pid);moveCrew(pid,i+(a==='crew-up'?-1:1));return;
+      }
+      if(a==='crew-add'){
+        const input=$app.querySelector('[data-crew-new]');
+        const name=input?.value.trim();
+        if(!name||game.players.length>=MAX_PLAYERS)return;
+        const player={id:id(),name,joinedRound:game.currentRound};
+        game.players.push(player);
+        for(const round of game.rounds){
+          for(const k of ['bids','tricks','bonuses','originalBids','harryDelta'])round[k][player.id]=0;
+          round.allowFailedBonus[player.id]=false;
+        }
+        input.value='';save();refreshCrewList();return;
       }
       if(a==='open-finish'){modal={type:'finish'};render();return;}
       if(a==='confirm-finish'){game.finished=true;screen='final';modal=null;save();render(true);return;}
@@ -590,6 +687,10 @@ body{background:#0c3440;color:#183f45}
       if(a==='harry'){modal={type:'harry',pid};render();return;}
       if(a==='harry-reset'){const r=activeRound(),pid=modal.pid;r.bids[pid]=r.originalBids[pid];r.harryDelta[pid]=0;save();render();return;}
       if(a==='close-modal'){
+        if(modal?.type==='crew'){
+          for(const p of game.players)p.name=p.name.trim()||'Pirate';
+          save();modal=null;render();return;
+        }
         // The underlying game UI has already been updated by the counters.
         // Dismissing a dialog should not rebuild the page or score table.
         modal=null;
@@ -604,6 +705,16 @@ body{background:#0c3440;color:#183f45}
       if(a==='replay'){game=blankGame(game.players.map(p=>p.name));screen='game';displayRound=1;reviewingBids=false;save();render(true);return;}
     });
     // Keyboard closing of dialogs.
+        $app.addEventListener('dragstart',e=>{
+      const row=e.target.closest('[data-crew-id]');if(!row||e.target.matches('input,button'))return;
+      movingCrewId=row.dataset.crewId;if(e.dataTransfer)e.dataTransfer.effectAllowed='move';
+    });
+    $app.addEventListener('dragover',e=>{if(movingCrewId&&e.target.closest('[data-crew-id]'))e.preventDefault();});
+    $app.addEventListener('drop',e=>{
+      const row=e.target.closest('[data-crew-id]');if(!row||!movingCrewId)return;
+      e.preventDefault();moveCrew(movingCrewId,game.players.findIndex(p=>p.id===row.dataset.crewId));movingCrewId=null;
+    });
+    $app.addEventListener('dragend',()=>{movingCrewId=null;});
     document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&modal){modal=null;render();}});
     game=load();
     if(game && typeof game.allowFailedBonusGlobal !== 'boolean'){game.allowFailedBonusGlobal=false;save();}
