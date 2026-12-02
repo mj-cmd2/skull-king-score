@@ -341,6 +341,7 @@ body{background:#0c3440;color:#183f45}
 @keyframes sk-wink{35%,60%{transform:scaleY(.14)}}
 @media(prefers-reduced-motion:reduce){.round-feedback *{animation:none!important}.round-feedback [data-state="equal"] .sk-pirate i+i{transform:scaleY(.14)}}
 .crew-starter-legend{display:flex;align-items:center;gap:7px;margin-top:8px;margin-bottom:12px}.round-feedback .sk-dismiss{font-size:26px}
+.bid-animation-setting{margin-top:9px}
   </style>
 </head>
 <body>
@@ -416,7 +417,7 @@ body{background:#0c3440;color:#183f45}
     }
     function blankGame(names) {
       const players=names.map(name=>({id:id(),name:name.trim()}));
-      return {version:3,players:players.map(p=>({...p,joinedRound:1})),rounds:[newRound(1,players)],currentRound:1,finished:false,allowFailedBonusGlobal:true,created:Date.now()};
+      return {version:3,players:players.map(p=>({...p,joinedRound:1})),rounds:[newRound(1,players)],currentRound:1,finished:false,allowFailedBonusGlobal:true,showBidAnimations:true,created:Date.now()};
     }
     function activeRound(){return game?.rounds.find(r=>r.number===displayRound);}
     function getCurrent(){return game?.rounds.find(r=>r.number===game.currentRound);}
@@ -550,7 +551,7 @@ body{background:#0c3440;color:#183f45}
       }
       if(modal.type==='settings'){
         const r=activeRound();
-        return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="sheet-head"><h2>⚙ Paramètres</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><p>Cette règle s'applique à tous les joueurs et à toutes les manches de la partie.</p><label class="settings-global"><span><strong>Compter les bonus même si le pari est raté</strong><small>Si désactivé, les bonus comptent uniquement lorsque le pari est réussi.</small></span><input type="checkbox" data-global-bonus ${game.allowFailedBonusGlobal?'checked':''} aria-label="Compter les bonus même si le pari est raté"></label><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button><button class="settings-finish" data-action="open-finish">Terminer la partie</button></div></section></div>`;
+        return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="sheet-head"><h2>⚙ Paramètres</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><p>Cette règle s'applique à tous les joueurs et à toutes les manches de la partie.</p><label class="settings-global"><span><strong>Compter les bonus même si le pari est raté</strong><small>Si désactivé, les bonus comptent uniquement lorsque le pari est réussi.</small></span><input type="checkbox" data-global-bonus ${game.allowFailedBonusGlobal?'checked':''} aria-label="Compter les bonus même si le pari est raté"></label><label class="settings-global bid-animation-setting"><span><strong>Afficher les animations des paris</strong></span><input type="checkbox" data-bid-animations ${game.showBidAnimations!==false?'checked':''} aria-label="Afficher les animations des paris"></label><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button><button class="settings-finish" data-action="open-finish">Terminer la partie</button></div></section></div>`;
       }
       if(modal.type==='harry-list'){
         const r=activeRound();
@@ -709,6 +710,10 @@ body{background:#0c3440;color:#183f45}
     $app.addEventListener('change',(e)=>{
       if(e.target.matches('[data-setup-first]')){setupStarterIndex=Number(e.target.value)||0;return;}
 
+      if(e.target.matches('[data-bid-animations]')){
+        game.showBidAnimations=e.target.checked;
+        save();return;
+      }
       if(e.target.matches('[data-global-bonus]')){
         game.allowFailedBonusGlobal=e.target.checked;
         save();render();
@@ -753,7 +758,7 @@ body{background:#0c3440;color:#183f45}
         r.phase='play';r.originalBids={...r.bids};
         if(wasFirstValidation)for(const p of game.players)r.harryDelta[p.id]=0;
         reviewingBids=false;save();render(true);
-        if(wasFirstValidation){
+        if(wasFirstValidation&&game.showBidAnimations!==false){
           const bids=eligiblePlayers(r).reduce((sum,p)=>sum+(r.bids[p.id]||0),0);
           showBidFeedback(bids,r.number);
         }
