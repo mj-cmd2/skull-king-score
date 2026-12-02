@@ -342,6 +342,28 @@ body{background:#0c3440;color:#183f45}
 @media(prefers-reduced-motion:reduce){.round-feedback *{animation:none!important}.round-feedback [data-state="equal"] .sk-pirate i+i{transform:scaleY(.14)}}
 .crew-starter-legend{display:flex;align-items:center;gap:7px;margin-top:8px;margin-bottom:12px}.round-feedback .sk-dismiss{font-size:26px}
 .bid-animation-setting{margin-top:9px}
+
+/* Détail des scores finaux : toutes les manches, même DA que le plateau. */
+.score-details-backdrop{padding:0;align-items:stretch;background:#082a32b3}
+.score-details-panel{width:100%;max-width:375px;height:100dvh;max-height:100dvh;margin:0 auto;background:#103f49;color:#fff;display:flex;flex-direction:column;min-height:0}
+.score-details-head{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 15px 15px}
+.score-details-head h2{margin:0;color:#fff;font-size:21px;font-weight:850}
+.score-details-close{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border:0;background:transparent;color:#fff;font-size:29px;line-height:1;border-radius:8px}
+.score-details-close:focus-visible{outline:2px solid #ffbb68}
+.score-details-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 20px;display:grid;align-content:start;gap:12px}
+.score-details-round{background:#1c5b62;border:1px solid #70aba3;border-radius:12px;padding:9px 8px;display:grid;gap:8px;min-width:0}
+.score-details-round-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 4px 8px}
+.score-details-round-head strong{font-size:17px}
+.score-details-round-head span{font-size:12px;color:#c5e0dc}
+.score-details-player{background:#f6efde;color:#17404a;border-radius:9px;padding:10px 9px;min-width:0;display:grid;gap:7px}
+.score-details-player-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
+.score-details-player-head strong{overflow-wrap:anywhere}
+.score-details-player-head b{white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+.score-details-player-stats{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:3px;align-items:baseline;color:#50666b;font-size:11px;line-height:1.35}
+.score-details-player-stats b{color:#17404a;font-weight:800;font-variant-numeric:tabular-nums}
+.score-details-player.is-absent{opacity:.68}
+.score-details-empty{padding:18px;text-align:center;color:#c5e0dc}
+@media(min-width:600px){.score-details-panel{height:min(860px,96dvh);max-height:min(860px,96dvh);border-radius:16px;overflow:hidden}}
   </style>
 </head>
 <body>
@@ -539,11 +561,23 @@ body{background:#0c3440;color:#183f45}
 
     function finalPage(){
       const rank=leaderboard(),lead=rank[0]?.score??0,winners=rank.filter(p=>p.score===lead).map(p=>p.name),total=game.rounds.filter(r=>r.phase==='complete').length;
-      return `${topbar()}<main class="view"><div class="final-title"><div class="final-icon">🏆</div><h1>${winners.length===1?'Victoire de '+h(winners[0])+' !':'Victoire partagée !'}</h1><p>${total} manche${total>1?'s':''} validée${total>1?'s':''} · ${fmt(lead)} pts</p></div><div class="grid-legend" style="display:flex;justify-content:space-between"><span>Classement final</span><span>Points</span></div><div class="final-list">${rank.map((p,i)=>`<div class="final-row"><span class="position">${i===0?'♛':i+1}</span><span><strong>${h(p.name)}</strong></span><strong>${fmt(p.score)}</strong></div>`).join('')}</div><div class="final-actions"><button class="btn btn-primary btn-full" data-action="replay">Revanche avec les mêmes joueurs →</button><button class="btn btn-soft btn-full" data-action="setup">Nouvel équipage</button></div></main>`;
+      return `${topbar()}<main class="view"><div class="final-title"><div class="final-icon">🏆</div><h1>${winners.length===1?'Victoire de '+h(winners[0])+' !':'Victoire partagée !'}</h1><p>${total} manche${total>1?'s':''} validée${total>1?'s':''} · ${fmt(lead)} pts</p></div><div class="grid-legend" style="display:flex;justify-content:space-between"><span>Classement final</span><span>Points</span></div><div class="final-list">${rank.map((p,i)=>`<div class="final-row"><span class="position">${i===0?'♛':i+1}</span><span><strong>${h(p.name)}</strong></span><strong>${fmt(p.score)}</strong></div>`).join('')}</div><div class="final-actions"><button class="btn btn-soft btn-full" data-action="open-score-details">Voir le détail des scores</button><button class="btn btn-primary btn-full" data-action="replay">Revanche avec les mêmes joueurs →</button><button class="btn btn-soft btn-full" data-action="setup">Nouvel équipage</button></div></main>`;
     }
 
+    function finalScoreDetails(){
+      const completed=game.rounds.filter(r=>r.phase==='complete').sort((a,b)=>a.number-b.number);
+      const totals=Object.fromEntries(game.players.map(p=>[p.id,0]));
+      return `<div class="modal-backdrop score-details-backdrop"><section class="score-details-panel" role="dialog" aria-modal="true" aria-label="Détail des scores"><header class="score-details-head"><h2>Détail des scores</h2><button class="score-details-close" data-action="close-modal" aria-label="Fermer le détail des scores">×</button></header><div class="score-details-scroll">${completed.length?completed.map(r=>`<section class="score-details-round"><div class="score-details-round-head"><strong>Manche ${r.number}</strong><span>${r.number} pli${r.number>1?'s':''}</span></div>${game.players.map(p=>{
+        const isAbsent=(p.joinedRound||1)>r.number;
+        if(isAbsent)return `<div class="score-details-player is-absent"><div class="score-details-player-head"><strong>${h(p.name)}</strong><b>—</b></div><div class="score-details-player-stats">N'a pas participé à cette manche</div></div>`;
+        const score=roundScore(r,p.id);
+        totals[p.id]+=score.total;
+        return `<div class="score-details-player"><div class="score-details-player-head"><strong>${h(p.name)}</strong><b>${fmt(totals[p.id])} pts</b></div><div class="score-details-player-stats"><span>Plis : <b>${r.tricks[p.id]||0} / ${r.bids[p.id]||0} paris</b></span><span>Score : <b>${fmt(score.base)}</b></span><span>Bonus : <b>${fmt(score.bonus)}</b></span></div></div>`;
+      }).join('')}</section>`).join(''):'<p class="score-details-empty">Aucune manche validée.</p>'}</div></section></div>`;
+    }
     function modalHTML(){
       if(!modal)return'';
+      if(modal.type==='score-details')return finalScoreDetails();
       if(modal.type==='crew')return `<div class="modal-backdrop sheet-wrap"><section class="sheet crew-sheet" role="dialog" aria-modal="true" aria-label="Gérer les joueurs"><div class="sheet-head"><h2>Gérer les joueurs</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="crew-list">${game.players.map(crewRow).join('')}</div><div class="crew-add"><input data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" aria-label="Ajouter un joueur" title="Ajouter un joueur" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+</button></div><p class="crew-info">Nouveau joueur : entre avec 0 points. <span data-crew-count>${game.players.length}/10</span></p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence le tour</span></p><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
       if(modal.type==='bonus-list'){
         const r=activeRound();
@@ -779,6 +813,12 @@ body{background:#0c3440;color:#183f45}
           game.rounds.push(next);displayRound=game.currentRound;
         }
         reviewingBids=false;save();render(true);return;
+      }
+      if(a==='open-score-details'){
+        if(screen!=='final'||!game)return;
+        modal={type:'score-details'};
+        $app.insertAdjacentHTML('beforeend',modalHTML());
+        return;
       }
       if(a==='open-crew'){modal={type:'crew'};$app.insertAdjacentHTML('beforeend',modalHTML());return;}
       if(a==='crew-first'){
