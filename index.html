@@ -398,6 +398,43 @@ body{background:#0c3440;color:#183f45}
 .pirate-wood-button:active{transform:translateY(2px);filter:brightness(.93)}
 .pirate-wood-button:focus-visible{outline:2px solid #f8dda3;outline-offset:4px}
 .pirate-setting{margin-top:9px}
+
+/* Mode pirate : les seuls appels à l'action primaires adoptent les trois lattes de noyer. */
+#app[data-pirate-mode="true"] .btn-primary,
+#app[data-pirate-mode="true"] .gold-action,
+#app[data-pirate-mode="true"] .sheet-footer .btn-dark,
+#app[data-pirate-mode="true"] .modal-buttons .btn-dark{
+  position:relative;isolation:isolate;overflow:hidden!important;
+  border:1px solid #502814!important;border-radius:4px!important;
+  background:
+    linear-gradient(to bottom,transparent 31%,#42210f 32%,#42210f 34%,transparent 35%,transparent 65%,#42210f 66%,#42210f 68%,transparent 69%),
+    repeating-linear-gradient(169deg,transparent 0 17px,#44210c35 18px 19px,transparent 20px 34px),
+    linear-gradient(180deg,#bb7137 0%,#9c5025 17%,#7c3a1c 78%,#512813 100%)!important;
+  color:#fff4d8!important;
+  text-shadow:0 2px 1px #371a0d,0 0 3px #371a0d;
+  font-family:Georgia,serif;font-size:clamp(12px,3.8vw,16px);font-weight:800;
+  box-shadow:inset 0 2px 0 #f6ba6b7a,inset 0 -2px 0 #3c1a0ca8,0 3px 0 #3c1a0c70!important
+}
+#app[data-pirate-mode="true"] .btn-primary::before,
+#app[data-pirate-mode="true"] .gold-action::before,
+#app[data-pirate-mode="true"] .sheet-footer .btn-dark::before,
+#app[data-pirate-mode="true"] .modal-buttons .btn-dark::before{
+  content:"";pointer-events:none;position:absolute;inset:0;
+  background:
+    radial-gradient(circle at 8px 16.67%,#9ca5a3 0 2px,#28302c 3px 4px,transparent 5px),
+    radial-gradient(circle at calc(100% - 8px) 16.67%,#9ca5a3 0 2px,#28302c 3px 4px,transparent 5px),
+    radial-gradient(circle at 8px 50%,#9ca5a3 0 2px,#28302c 3px 4px,transparent 5px),
+    radial-gradient(circle at calc(100% - 8px) 50%,#9ca5a3 0 2px,#28302c 3px 4px,transparent 5px),
+    radial-gradient(circle at 8px 83.33%,#9ca5a3 0 2px,#28302c 3px 4px,transparent 5px),
+    radial-gradient(circle at calc(100% - 8px) 83.33%,#9ca5a3 0 2px,#28302c 3px 4px,transparent 5px);
+  opacity:.95
+}
+#app[data-pirate-mode="true"] .btn-primary:active,
+#app[data-pirate-mode="true"] .gold-action:active,
+#app[data-pirate-mode="true"] .sheet-footer .btn-dark:active,
+#app[data-pirate-mode="true"] .modal-buttons .btn-dark:active{transform:translateY(2px);filter:brightness(.93)}
+#app[data-pirate-mode="true"] .gold-action:disabled{opacity:.42;filter:grayscale(.4);cursor:not-allowed}
+
   </style>
 </head>
 <body>
@@ -409,6 +446,7 @@ body{background:#0c3440;color:#183f45}
     const PIRATE_MODE_KEY='skull-king-pirate-mode';
     let pirateMode=false;
     try{pirateMode=localStorage.getItem(PIRATE_MODE_KEY)==='true';}catch(e){/* Storage unavailable. */}
+    $app.dataset.pirateMode=String(pirateMode);
     const MAX_PLAYERS=12;
     const TOTAL_ROUNDS=10;
     const $app=document.getElementById('app');
@@ -545,7 +583,7 @@ body{background:#0c3440;color:#183f45}
 
     function home(){
       const resume=game&&!game.finished;
-      return `${topbar(`<button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres" title="Paramètres">⚙</button>`)}<main class="view home-content"><section class="home-panel"><h1>Que le meilleur pirate gagne.</h1><p>Paris, plis, bonus et classement, sans calcul et sans papier.</p><button class="btn btn-primary btn-full ${pirateMode?'pirate-wood-button':''}" data-action="setup">${pirateMode?'<span class="wood-lathe"></span><span class="wood-lathe"></span><span class="wood-lathe"></span><span class="wood-text">Nouvelle partie</span>':'Nouvelle partie →'}</button></section><div class="stack">${resume?`<button class="btn btn-dark btn-full" data-action="resume">Reprendre la manche ${game.currentRound} →</button>`:''}</div></main>`;
+      return `${topbar(`<button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres" title="Paramètres">⚙</button>`)}<main class="view home-content"><section class="home-panel"><h1>Que le meilleur pirate gagne.</h1><p>Paris, plis, bonus et classement, sans calcul et sans papier.</p><button class="btn btn-primary btn-full" data-action="setup">${pirateMode?'Nouvelle partie':'Nouvelle partie →'}</button></section><div class="stack">${resume?`<button class="btn btn-dark btn-full" data-action="resume">Reprendre la manche ${game.currentRound} →</button>`:''}</div></main>`;
     }
 
     function setup(){
@@ -783,6 +821,11 @@ body{background:#0c3440;color:#183f45}
 
       if(e.target.matches('[data-pirate-mode]')){
         pirateMode=e.target.checked;
+        $app.dataset.pirateMode=String(pirateMode);
+        if(screen==='home'){
+          const newGame=$app.querySelector('[data-action="setup"]');
+          if(newGame)newGame.textContent=pirateMode?'Nouvelle partie':'Nouvelle partie →';
+        }
         try{localStorage.setItem(PIRATE_MODE_KEY,String(pirateMode));}catch(e){/* Storage unavailable. */}
         return;
       }
