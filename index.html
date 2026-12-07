@@ -386,6 +386,18 @@ body{background:#0c3440;color:#183f45}
 .score-details-player.is-absent{opacity:.68}
 .score-details-empty{padding:18px;text-align:center;color:#c5e0dc}
 @media(min-width:600px){.score-details-panel{height:min(860px,96dvh);max-height:min(860px,96dvh);border-radius:16px;overflow:hidden}}
+/* Mode pirate expérimental : première pièce de DA, bouton Nouvelle partie. */
+.pirate-wood-button{position:relative;isolation:isolate;overflow:visible!important;min-height:57px;border:0!important;border-radius:4px!important;padding:0 16px!important;background:transparent!important;color:#fff4d8!important;box-shadow:none!important;text-shadow:0 2px 1px #371a0d,0 0 3px #371a0d;font-family:Georgia,serif;font-size:19px;font-weight:800;letter-spacing:.1px}
+.pirate-wood-button .wood-lathe{position:absolute;left:0;right:0;height:33.333%;z-index:-1;background:repeating-linear-gradient(169deg,transparent 0 17px,#44210c35 18px 19px,transparent 20px 34px),linear-gradient(180deg,#bb7137 0%,#9c5025 17%,#7c3a1c 78%,#512813 100%);border:1px solid #502814;border-radius:3px;box-shadow:inset 0 2px 0 #f6ba6b7a,inset 0 -2px 0 #3c1a0ca8}
+.pirate-wood-button .wood-lathe:nth-child(1){top:0}
+.pirate-wood-button .wood-lathe:nth-child(2){top:33.333%}
+.pirate-wood-button .wood-lathe:nth-child(3){top:66.666%}
+.pirate-wood-button .wood-lathe::before,.pirate-wood-button .wood-lathe::after{content:"";position:absolute;top:50%;width:9px;height:9px;transform:translateY(-50%);border-radius:50%;border:1px solid #302d29;background:linear-gradient(135deg,#d2d4d0,#707876 55%,#414745);box-shadow:0 1px 1px #210e08}
+.pirate-wood-button .wood-lathe::before{left:7px}.pirate-wood-button .wood-lathe::after{right:7px}
+.pirate-wood-button .wood-text{position:relative;z-index:1;pointer-events:none}
+.pirate-wood-button:active{transform:translateY(2px);filter:brightness(.93)}
+.pirate-wood-button:focus-visible{outline:2px solid #f8dda3;outline-offset:4px}
+.pirate-setting{margin-top:9px}
   </style>
 </head>
 <body>
@@ -394,6 +406,9 @@ body{background:#0c3440;color:#183f45}
   (() => {
     'use strict';
     const KEY='skull-king-score-prototype-v03';
+    const PIRATE_MODE_KEY='skull-king-pirate-mode';
+    let pirateMode=false;
+    try{pirateMode=localStorage.getItem(PIRATE_MODE_KEY)==='true';}catch(e){/* Storage unavailable. */}
     const MAX_PLAYERS=12;
     const TOTAL_ROUNDS=10;
     const $app=document.getElementById('app');
@@ -530,7 +545,7 @@ body{background:#0c3440;color:#183f45}
 
     function home(){
       const resume=game&&!game.finished;
-      return `${topbar()}<main class="view home-content"><section class="home-panel"><h1>Que le meilleur pirate gagne.</h1><p>Paris, plis, bonus et classement, sans calcul et sans papier.</p><button class="btn btn-primary btn-full" data-action="setup">Nouvelle partie →</button></section><div class="stack">${resume?`<button class="btn btn-dark btn-full" data-action="resume">Reprendre la manche ${game.currentRound} →</button>`:''}</div></main>`;
+      return `${topbar(`<button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres" title="Paramètres">⚙</button>`)}<main class="view home-content"><section class="home-panel"><h1>Que le meilleur pirate gagne.</h1><p>Paris, plis, bonus et classement, sans calcul et sans papier.</p><button class="btn btn-primary btn-full ${pirateMode?'pirate-wood-button':''}" data-action="setup">${pirateMode?'<span class="wood-lathe"></span><span class="wood-lathe"></span><span class="wood-lathe"></span><span class="wood-text">Nouvelle partie</span>':'Nouvelle partie →'}</button></section><div class="stack">${resume?`<button class="btn btn-dark btn-full" data-action="resume">Reprendre la manche ${game.currentRound} →</button>`:''}</div></main>`;
     }
 
     function setup(){
@@ -607,7 +622,7 @@ body{background:#0c3440;color:#183f45}
       }
       if(modal.type==='settings'){
         const r=activeRound();
-        return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="sheet-head"><h2>⚙ Paramètres</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><p>Cette règle s'applique à tous les joueurs et à toutes les manches de la partie.</p><label class="settings-global"><span><strong>Compter les bonus même si le pari est raté</strong><small>Si désactivé, les bonus comptent uniquement lorsque le pari est réussi.</small></span><input type="checkbox" data-global-bonus ${game.allowFailedBonusGlobal?'checked':''} aria-label="Compter les bonus même si le pari est raté"></label><label class="settings-global bid-animation-setting"><span><strong>Afficher les animations des paris</strong></span><input type="checkbox" data-bid-animations ${game.showBidAnimations!==false?'checked':''} aria-label="Afficher les animations des paris"></label><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button><button class="settings-finish" data-action="open-finish">Terminer la partie</button></div></section></div>`;
+        return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="sheet-head"><h2>⚙ Paramètres</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div>${game?`<p>Cette règle s'applique à tous les joueurs et à toutes les manches de la partie.</p><label class="settings-global"><span><strong>Compter les bonus même si le pari est raté</strong><small>Si désactivé, les bonus comptent uniquement lorsque le pari est réussi.</small></span><input type="checkbox" data-global-bonus ${game.allowFailedBonusGlobal?'checked':''} aria-label="Compter les bonus même si le pari est raté"></label><label class="settings-global bid-animation-setting"><span><strong>Afficher les animations des paris</strong></span><input type="checkbox" data-bid-animations ${game.showBidAnimations!==false?'checked':''} aria-label="Afficher les animations des paris"></label>`:''}<label class="settings-global pirate-setting"><span><strong>Mode pirate</strong></span><input type="checkbox" data-pirate-mode ${pirateMode?'checked':''} aria-label="Mode pirate"></label><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button>${game?'<button class="settings-finish" data-action="open-finish">Terminer la partie</button>':''}</div></section></div>`;
       }
       if(modal.type==='harry-list'){
         const r=activeRound();
@@ -766,6 +781,11 @@ body{background:#0c3440;color:#183f45}
     $app.addEventListener('change',(e)=>{
       if(e.target.matches('[data-setup-first]')){setupStarterIndex=Number(e.target.value)||0;return;}
 
+      if(e.target.matches('[data-pirate-mode]')){
+        pirateMode=e.target.checked;
+        try{localStorage.setItem(PIRATE_MODE_KEY,String(pirateMode));}catch(e){/* Storage unavailable. */}
+        return;
+      }
       if(e.target.matches('[data-bid-animations]')){
         game.showBidAnimations=e.target.checked;
         save();return;
