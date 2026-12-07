@@ -446,10 +446,10 @@ body{background:#0c3440;color:#183f45}
     const PIRATE_MODE_KEY='skull-king-pirate-mode';
     let pirateMode=false;
     try{pirateMode=localStorage.getItem(PIRATE_MODE_KEY)==='true';}catch(e){/* Storage unavailable. */}
-    $app.dataset.pirateMode=String(pirateMode);
     const MAX_PLAYERS=12;
     const TOTAL_ROUNDS=10;
     const $app=document.getElementById('app');
+    $app.dataset.pirateMode=String(pirateMode);
     let game=null;
     let screen='home';
     let displayRound=1;
