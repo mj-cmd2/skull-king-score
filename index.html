@@ -435,6 +435,16 @@ body{background:#0c3440;color:#183f45}
 #app[data-pirate-mode="true"] .modal-buttons .btn-dark:active{transform:translateY(2px);filter:brightness(.93)}
 #app[data-pirate-mode="true"] .gold-action:disabled{opacity:.42;filter:grayscale(.4);cursor:not-allowed}
 
+
+/* Mode pirate : illustration validée du port sur l'accueil uniquement. */
+.home-content.home-pirate{justify-content:flex-start;gap:13px;padding:12px 14px 18px;overflow-y:auto}
+.home-pirate .pirate-harbor-hero{width:calc(100% + 28px);margin:-12px -14px 0;aspect-ratio:380/215;overflow:hidden;flex-shrink:0;background:#103e49}
+.home-pirate .pirate-harbor-hero img{display:block;width:100%;height:100%;object-fit:cover}
+.home-pirate .home-panel{background:transparent;padding:0;border-radius:0;overflow:visible}
+.home-pirate .home-panel::after,.home-pirate .home-panel h1,.home-pirate .home-panel p{display:none}
+.home-pirate .home-panel .btn-primary{min-height:57px}
+.home-pirate .stack{margin-top:5px}
+@media(max-height:560px){.home-pirate .pirate-harbor-hero{aspect-ratio:380/185}}
   </style>
 </head>
 <body>
@@ -583,7 +593,7 @@ body{background:#0c3440;color:#183f45}
 
     function home(){
       const resume=game&&!game.finished;
-      return `${topbar(`<button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres" title="Paramètres">⚙</button>`)}<main class="view home-content"><section class="home-panel"><h1>Que le meilleur pirate gagne.</h1><p>Paris, plis, bonus et classement, sans calcul et sans papier.</p><button class="btn btn-primary btn-full" data-action="setup">${pirateMode?'Nouvelle partie':'Nouvelle partie →'}</button></section><div class="stack">${resume?`<button class="btn btn-dark btn-full" data-action="resume">Reprendre la manche ${game.currentRound} →</button>`:''}</div></main>`;
+      return `${topbar(`<button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres" title="Paramètres">⚙</button>`)}<main class="view home-content ${pirateMode?'home-pirate':''}">${pirateMode?'<div class="pirate-harbor-hero"><img src="assets/pirate-harbor.webp" alt="Port pirate : proue d’un bateau amarré, perroquet sur un tonneau, chapeau, pièces d’or et chien qui les renifle." width="380" height="215"></div>':''}<section class="home-panel"><h1>Que le meilleur pirate gagne.</h1><p>Paris, plis, bonus et classement, sans calcul et sans papier.</p><button class="btn btn-primary btn-full" data-action="setup">${pirateMode?'Nouvelle partie':'Nouvelle partie →'}</button></section><div class="stack">${resume?`<button class="btn btn-dark btn-full" data-action="resume">Reprendre la manche ${game.currentRound} →</button>`:''}</div></main>`;
     }
 
     function setup(){
@@ -935,6 +945,10 @@ body{background:#0c3440;color:#183f45}
       if(a==='harry'){modal={type:'harry',pid};render();return;}
       if(a==='harry-reset'){const r=activeRound(),pid=modal.pid;r.bids[pid]=r.originalBids[pid];r.harryDelta[pid]=0;save();render();return;}
       if(a==='close-modal'){
+        // Refresh the home hero and existing controls when exiting settings.
+        if(modal?.type==='settings'&&screen==='home'){
+          modal=null;render(true);return;
+        }
         if(modal?.type==='crew'){
           for(const p of game.players)p.name=p.name.trim()||'Pirate';
           save();modal=null;render();return;
