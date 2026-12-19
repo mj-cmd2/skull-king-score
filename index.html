@@ -478,6 +478,23 @@ body{background:#0c3440;color:#183f45}
 .crew-table-join .crew-info{margin-top:8px}
 .crew-table-join .crew-new-label{margin-top:14px}
 
+
+/* Statistiques et classements P1 */
+.tables-stat-highlight{text-align:center;padding:17px}
+.tables-stat-big{font:800 34px/1.2 Georgia,serif;color:var(--navy);margin:7px 0}
+.tables-stat-toggle{display:flex;gap:6px;margin:12px 0;background:#f0ebdf;border-radius:9px;padding:4px}
+.tables-stat-toggle button{flex:1;min-width:0;border:0;border-radius:7px;background:transparent;color:var(--navy);padding:10px 5px;font-weight:800;font-size:11px}
+.tables-stat-toggle button.selected{background:var(--white);box-shadow:0 1px 5px #0001}
+.tables-stat-member{display:flex;align-items:center;gap:9px;min-width:0}
+.tables-stat-member>span:last-child{min-width:0;overflow-wrap:anywhere}
+.tables-stat-member strong{font:800 13px system-ui}
+.tables-stat-position{width:24px;color:#987b50;font-weight:800;flex-shrink:0}
+.tables-stat-archived{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.tables-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.tables-stat-tile{background:var(--white);border:1px solid var(--line);border-radius:11px;padding:13px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tables-stat-tile strong{font:800 22px/1.1 Georgia,serif;color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tables-stat-tile span{font-size:11px;color:var(--muted);line-height:1.35}
+
   </style>
 </head>
 <body>
@@ -510,6 +527,9 @@ body{background:#0c3440;color:#183f45}
     let chosenTablePlayers=[];
     let tableStarterId=null;
     let activeHistoryId=null;
+    let activeStatsPlayerId=null;
+    let tableRankingMode='points';
+    let historyReturnScreen='table';
 
     const h=(s)=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;');
     const id=()=>Math.random().toString(36).slice(2,10);
@@ -614,6 +634,77 @@ body{background:#0c3440;color:#183f45}
     function tableSummary(tableId){
       return tableHistory.filter(item=>item.tableId===tableId).sort((a,b)=>b.finishedAt-a.finishedAt);
     }
+
+    // P1 stats are derived from finished table-game snapshots, not cached aggregates.
+    // Always use stable player IDs (not names) across archived games.
+    function playerStats(tableId,playerId){
+      const games=tableSummary(tableId).flatMap(item=>{
+        const participant=(item.players||[]).find(p=>p.id===playerId);
+        return participant?[{item,participant}]:[];
+      });
+      const played=games.length;
+      const wins=games.filter(({participant})=>participant.rank===1).length;
+      const top3=games.filter(({participant})=>participant.rank<=3).length;
+      const points=games.reduce((sum,{participant})=>sum+participant.score,0);
+      const record=played?Math.max(...games.map(({participant})=>participant.score)):null;
+      let bidsPlayed=0,bidsWon=0;
+      for(const {item,participant} of games){
+        for(const round of item.rounds||[]){
+          if(round.phase!=='complete'||round.number<(participant.joinedRound||1))continue;
+          // Only count an actually played, completed round.
+          if(!Object.prototype.hasOwnProperty.call(round.bids||{},playerId)||
+             !Object.prototype.hasOwnProperty.call(round.tricks||{},playerId))continue;
+          bidsPlayed++;
+          if(round.bids[playerId]===round.tricks[playerId])bidsWon++;
+        }
+      }
+      return {
+        played,wins,top3,points,record,bidsPlayed,bidsWon,
+        winRate:played?wins/played*100:null,
+        top3Rate:played?top3/played*100:null,
+        average:played?points/played:null,
+        bidRate:bidsPlayed?bidsWon/bidsPlayed*100:null,
+        games
+      };
+    }
+    function tableRanking(table){
+      const all=new Map();
+      for(const player of table.players||[])all.set(player.id,{id:player.id,name:player.name,archived:player.archived===true});
+      // Historical participants remain ranked, including members archived in P2.
+      for(const item of tableSummary(table.id))for(const participant of item.players||[]){
+        if(!all.has(participant.id))all.set(participant.id,{id:participant.id,name:participant.name,archived:true});
+      }
+      return [...all.values()].map(player=>({...player,stats:playerStats(table.id,player.id)}))
+        .sort((a,b)=>tableRankingMode==='wins'
+          ?b.stats.wins-a.stats.wins||b.stats.points-a.stats.points||a.name.localeCompare(b.name,'fr')
+          :b.stats.points-a.stats.points||b.stats.wins-a.stats.wins||a.name.localeCompare(b.name,'fr'));
+    }
+    function formatPercent(value){return value===null?'—':Math.round(value).toLocaleString('fr-FR')+' %';}
+    function formatScore(value){return value===null?'—':(Math.round(value*10)/10).toLocaleString('fr-FR',{maximumFractionDigits:1})+' pts';}
+    function tableStatsPage(table){
+      const ranking=tableRanking(table),history=tableSummary(table.id),metric=tableRankingMode==='wins'?'wins':'points';
+      let previousValue=null,previousRank=0;
+      return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="open-table" data-table="${h(table.id)}">← ${h(table.name)}</button><span class="tables-eyebrow">Statistiques</span><h1 class="tables-title">${h(table.name)}</h1><section class="tables-card tables-stat-highlight"><span class="tables-eyebrow">Parties terminées</span><div class="tables-stat-big">${history.length}</div></section><section class="tables-card"><h2>Classement historique</h2><div class="tables-stat-toggle" role="group" aria-label="Classement par"><button data-action="stats-sort" data-sort="points" class="${metric==='points'?'selected':''}" aria-pressed="${metric==='points'}">Total des points</button><button data-action="stats-sort" data-sort="wins" class="${metric==='wins'?'selected':''}" aria-pressed="${metric==='wins'}">Parties gagnées</button></div>${ranking.length?ranking.map((player,index)=>{
+          const value=player.stats[metric],rank=index>0&&value===previousValue?previousRank:index+1;
+          previousValue=value;previousRank=rank;
+          return `<button class="tables-action tables-row" data-action="stats-player" data-player="${h(player.id)}"><span class="tables-stat-member"><span class="tables-stat-position">${rank}.</span><span><strong>${h(player.name)}</strong>${player.archived?'<small class="tables-stat-archived">Ancien joueur</small>':''}</span></span><span class="tables-score">${metric==='points'?formatScore(value):plural(value,'victoire','victoires')} →</span></button>`;
+        }).join(''):'<p class="tables-caption">Ajoute des joueurs à la table pour afficher le classement.</p>'}</section><p class="tables-caption">Les points sont la somme des scores finaux des parties terminées. Les victoires correspondent aux premières places, même ex æquo.</p></div></main>`;
+    }
+    function playerStatsPage(table){
+      const ranking=tableRanking(table),player=ranking.find(p=>p.id===activeStatsPlayerId);
+      if(!player){screen='table-stats';return tableStatsPage(table);}
+      const stats=player.stats;
+      const stat=(label,value)=>`<div class="tables-stat-tile"><strong>${value}</strong><span>${label}</span></div>`;
+      return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="table-stats">← Statistiques de la table</button><span class="tables-eyebrow">Statistiques du joueur</span><h1 class="tables-title">${h(player.name)}</h1>${player.archived?'<p class="tables-caption">Ancien joueur</p>':''}<section class="tables-stat-grid">
+        ${stat('Parties jouées',stats.played)}
+        ${stat('Parties gagnées',stats.wins)}
+        ${stat('Taux de victoire',formatPercent(stats.winRate))}
+        ${stat('Taux de top 3',formatPercent(stats.top3Rate))}
+        ${stat('Score moyen final',formatScore(stats.average))}
+        ${stat('Score record',formatScore(stats.record))}
+      </section><section class="tables-card"><h2>Paris réussis</h2><div class="tables-stat-big">${formatPercent(stats.bidRate)}</div><p class="tables-caption">${stats.bidsPlayed?plural(stats.bidsWon,'pari réussi','paris réussis')+' sur '+plural(stats.bidsPlayed,'manche jouée','manches jouées'):'Aucune manche terminée jouée.'}</p></section><section class="tables-card"><h2>Historique des parties</h2>${stats.games.length?stats.games.map(({item,participant})=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong style="font:800 13px system-ui">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption" style="display:block">${participant.rank===1?'1er':participant.rank+'e'} sur ${item.players.length} · ${plural(item.roundsCompleted,'manche validée','manches validées')}</span></span><span class="tables-score">${formatScore(participant.score)} →</span></button>`).join(''):'<p class="tables-caption">Ce joueur n’a pas encore terminé de partie avec cette table.</p>'}</section></div></main>`;
+    }
+
     function createTableGame(){
       const table=currentTable();
       if(!table)return;
@@ -645,8 +736,10 @@ body{background:#0c3440;color:#183f45}
       if(!table){screen='tables';return tablePages();}
       if(screen==='table'){
         const history=tableSummary(table.id);
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}<span class="tables-eyebrow">Ta table</span><h1 class="tables-title">${h(table.name)}</h1><p class="tables-intro">${plural(table.players.length,'joueur enregistré','joueurs enregistrés')} · ${plural(history.length,'partie terminée','parties terminées')}</p><button class="btn btn-primary btn-full" data-action="table-select" ${table.players.length<2?'disabled':''}>Nouvelle partie →</button><section class="tables-card"><h2>Joueurs de la table</h2>${table.players.length?table.players.map((p,i)=>`<div class="tables-row"><span>${i+1}. ${h(p.name)}</span></div>`).join(''):'<p class="tables-caption">Ajoute au moins deux joueurs pour commencer une partie.</p>'}<div class="tables-inline"><input class="field-input" data-table-new-player maxlength="26" placeholder="Nom du pirate" aria-label="Nouveau joueur de la table"><button class="btn btn-dark" data-action="table-add-player">Ajouter</button></div><p class="tables-caption">Le renommage et l’archivage des joueurs arriveront dans P2.</p></section><section class="tables-card"><h2>Historique des parties</h2>${history.length?history.map(item=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong style="font:800 13px system-ui">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption" style="display:block">${plural(item.roundsCompleted,'manche jouée','manches jouées')} · ${plural(item.players.length,'joueur','joueurs')}</span></span><span>Voir →</span></button>`).join(''):'<p class="tables-caption">Les parties terminées depuis cette table apparaîtront ici.</p>'}</section></div></main>`;
+        return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}<span class="tables-eyebrow">Ta table</span><h1 class="tables-title">${h(table.name)}</h1><p class="tables-intro">${plural(table.players.length,'joueur enregistré','joueurs enregistrés')} · ${plural(history.length,'partie terminée','parties terminées')}</p><button class="btn btn-primary btn-full" data-action="table-select" ${table.players.length<2?'disabled':''}>Nouvelle partie →</button><button class="btn btn-soft btn-full" style="margin-top:9px" data-action="table-stats">Statistiques et classements →</button><section class="tables-card"><h2>Joueurs de la table</h2>${table.players.length?table.players.map((p,i)=>`<div class="tables-row"><span>${i+1}. ${h(p.name)}</span></div>`).join(''):'<p class="tables-caption">Ajoute au moins deux joueurs pour commencer une partie.</p>'}<div class="tables-inline"><input class="field-input" data-table-new-player maxlength="26" placeholder="Nom du pirate" aria-label="Nouveau joueur de la table"><button class="btn btn-dark" data-action="table-add-player">Ajouter</button></div><p class="tables-caption">Le renommage et l’archivage des joueurs arriveront dans P2.</p></section><section class="tables-card"><h2>Historique des parties</h2>${history.length?history.map(item=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong style="font:800 13px system-ui">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption" style="display:block">${plural(item.roundsCompleted,'manche jouée','manches jouées')} · ${plural(item.players.length,'joueur','joueurs')}</span></span><span>Voir →</span></button>`).join(''):'<p class="tables-caption">Les parties terminées depuis cette table apparaîtront ici.</p>'}</section></div></main>`;
       }
+      if(screen==='table-stats')return tableStatsPage(table);
+      if(screen==='player-stats')return playerStatsPage(table);
       if(screen==='table-select'){
         const selected=table.players.filter(p=>chosenTablePlayers.includes(p.id));
         return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="open-table" data-table="${h(table.id)}">← ${h(table.name)}</button><span class="tables-eyebrow">Nouvelle partie</span><h1 class="tables-title">Choisir les joueurs</h1><p class="tables-intro">Sélectionne de 2 à 12 participants. La sélection reste la même pour toutes les manches.</p>${table.players.map(p=>`<label class="tables-choose"><input type="checkbox" data-table-player="${h(p.id)}" ${chosenTablePlayers.includes(p.id)?'checked':''} ${!chosenTablePlayers.includes(p.id)&&selected.length>=MAX_PLAYERS?'disabled':''}><span>${h(p.name)}</span></label>`).join('')}<div class="tables-card"><label class="tables-eyebrow" for="table-starter">Qui commence la première manche ?</label><select class="field-input" style="width:100%;margin-top:10px" id="table-starter" data-table-starter>${selected.map(p=>`<option value="${h(p.id)}" ${tableStarterId===p.id?'selected':''}>${h(p.name)}</option>`).join('')}</select></div><button class="btn btn-primary btn-full" data-action="table-start" ${selected.length<2?'disabled':''}>Commencer la partie (${selected.length}) →</button></div></main>`;
@@ -654,7 +747,7 @@ body{background:#0c3440;color:#183f45}
       if(screen==='history-detail'){
         const item=tableHistory.find(x=>x.id===activeHistoryId&&x.tableId===table.id);
         if(!item){screen='table';return tablePages();}
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="open-table" data-table="${h(table.id)}">← ${h(table.name)}</button><span class="tables-eyebrow">Partie terminée</span><h1 class="tables-title">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</h1><p class="tables-intro">${plural(item.roundsCompleted,'manche validée','manches validées')} · ${plural(item.players.length,'joueur','joueurs')}</p><section class="tables-card"><h2>Classement final</h2>${item.players.map((p,i)=>`<div class="tables-row"><span><strong>${p.rank}. ${h(p.name)}</strong>${p.joinedRound>1?`<small style="display:block;color:var(--muted)">Arrivé à la manche ${p.joinedRound}</small>`:''}</span><span class="tables-score">${fmt(p.score)} pts</span></div>`).join('')}</section></div></main>`;
+        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="history-back" data-table="${h(table.id)}">← ${historyReturnScreen==='player-stats'?'Fiche joueur':h(table.name)}</button><span class="tables-eyebrow">Partie terminée</span><h1 class="tables-title">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</h1><p class="tables-intro">${plural(item.roundsCompleted,'manche validée','manches validées')} · ${plural(item.players.length,'joueur','joueurs')}</p><section class="tables-card"><h2>Classement final</h2>${item.players.map((p,i)=>`<div class="tables-row"><span><strong>${p.rank}. ${h(p.name)}</strong>${p.joinedRound>1?`<small style="display:block;color:var(--muted)">Arrivé à la manche ${p.joinedRound}</small>`:''}</span><span class="tables-score">${fmt(p.score)} pts</span></div>`).join('')}</section></div></main>`;
       }
       return '';
     }
@@ -837,7 +930,7 @@ body{background:#0c3440;color:#183f45}
     function render(scrollTop=false){
       const previousScroll=$app.querySelector('.player-scroll,.setup-scroll,.final-list')?.scrollTop||0;
       const previousModalScroll=$app.querySelector('.sheet')?.scrollTop||0;
-      $app.innerHTML=['tables','new-table','table','table-select','history-detail'].includes(screen)?tablePages():screen==='home'?home():screen==='setup'?setup():screen==='final'?finalPage():gamePage();
+      $app.innerHTML=['tables','new-table','table','table-select','history-detail','table-stats','player-stats'].includes(screen)?tablePages():screen==='home'?home():screen==='setup'?setup():screen==='final'?finalPage():gamePage();
       if(modal){$app.insertAdjacentHTML('beforeend',modalHTML());const sheet=$app.querySelector('.sheet');if(sheet)sheet.scrollTop=previousModalScroll;}
       if(!scrollTop){const el=$app.querySelector('.player-scroll,.setup-scroll,.final-list');if(el)el.scrollTop=previousScroll;}
     }
@@ -1008,6 +1101,19 @@ body{background:#0c3440;color:#183f45}
       const a=button.dataset.action,pid=button.dataset.player;
 
       if(a==='tables'){activeTableId=null;screen='tables';modal=null;render(true);return;}
+      if(a==='table-stats'){
+        if(!currentTable())return;
+        screen='table-stats';render(true);return;
+      }
+      if(a==='stats-sort'){
+        if(!currentTable()||!['points','wins'].includes(button.dataset.sort))return;
+        tableRankingMode=button.dataset.sort;render();return;
+      }
+      if(a==='stats-player'){
+        const table=currentTable(),playerId=button.dataset.player;
+        if(!table||!tableRanking(table).some(p=>p.id===playerId))return;
+        activeStatsPlayerId=playerId;screen='player-stats';render(true);return;
+      }
       if(a==='new-table'){screen='new-table';modal=null;render(true);return;}
       if(a==='save-table'){
         const name=$app.querySelector('#new-table-name')?.value.trim();
@@ -1038,7 +1144,12 @@ body{background:#0c3440;color:#183f45}
         screen='table-select';render(true);return;
       }
       if(a==='table-start'){createTableGame();return;}
+      if(a==='history-back'){
+        screen=historyReturnScreen==='player-stats'&&activeStatsPlayerId?'player-stats':'table';
+        render(true);return;
+      }
       if(a==='view-history'){
+        historyReturnScreen=screen==='player-stats'?'player-stats':'table';
         const item=tableHistory.find(x=>x.id===button.dataset.history&&x.tableId===activeTableId);
         if(!item)return;
         activeHistoryId=item.id;screen='history-detail';render(true);return;
