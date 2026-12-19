@@ -529,6 +529,7 @@ body{background:#0c3440;color:#183f45}
     let activeHistoryId=null;
     let activeStatsPlayerId=null;
     let tableRankingMode='points';
+    let historyReturnScreen='table';
 
     const h=(s)=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;');
     const id=()=>Math.random().toString(36).slice(2,10);
@@ -746,7 +747,7 @@ body{background:#0c3440;color:#183f45}
       if(screen==='history-detail'){
         const item=tableHistory.find(x=>x.id===activeHistoryId&&x.tableId===table.id);
         if(!item){screen='table';return tablePages();}
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="open-table" data-table="${h(table.id)}">← ${h(table.name)}</button><span class="tables-eyebrow">Partie terminée</span><h1 class="tables-title">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</h1><p class="tables-intro">${plural(item.roundsCompleted,'manche validée','manches validées')} · ${plural(item.players.length,'joueur','joueurs')}</p><section class="tables-card"><h2>Classement final</h2>${item.players.map((p,i)=>`<div class="tables-row"><span><strong>${p.rank}. ${h(p.name)}</strong>${p.joinedRound>1?`<small style="display:block;color:var(--muted)">Arrivé à la manche ${p.joinedRound}</small>`:''}</span><span class="tables-score">${fmt(p.score)} pts</span></div>`).join('')}</section></div></main>`;
+        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="history-back" data-table="${h(table.id)}">← ${historyReturnScreen==='player-stats'?'Fiche joueur':h(table.name)}</button><span class="tables-eyebrow">Partie terminée</span><h1 class="tables-title">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</h1><p class="tables-intro">${plural(item.roundsCompleted,'manche validée','manches validées')} · ${plural(item.players.length,'joueur','joueurs')}</p><section class="tables-card"><h2>Classement final</h2>${item.players.map((p,i)=>`<div class="tables-row"><span><strong>${p.rank}. ${h(p.name)}</strong>${p.joinedRound>1?`<small style="display:block;color:var(--muted)">Arrivé à la manche ${p.joinedRound}</small>`:''}</span><span class="tables-score">${fmt(p.score)} pts</span></div>`).join('')}</section></div></main>`;
       }
       return '';
     }
@@ -1143,7 +1144,12 @@ body{background:#0c3440;color:#183f45}
         screen='table-select';render(true);return;
       }
       if(a==='table-start'){createTableGame();return;}
+      if(a==='history-back'){
+        screen=historyReturnScreen==='player-stats'&&activeStatsPlayerId?'player-stats':'table';
+        render(true);return;
+      }
       if(a==='view-history'){
+        historyReturnScreen=screen==='player-stats'?'player-stats':'table';
         const item=tableHistory.find(x=>x.id===button.dataset.history&&x.tableId===activeTableId);
         if(!item)return;
         activeHistoryId=item.id;screen='history-detail';render(true);return;
