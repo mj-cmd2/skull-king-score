@@ -470,6 +470,13 @@ body{background:#0c3440;color:#183f45}
 .tables-score{font-variant-numeric:tabular-nums;font-weight:850;white-space:nowrap}
 .tables-empty{border:1px dashed #c9c4b8;border-radius:12px;padding:18px 13px;color:var(--muted);font-size:12px;line-height:1.5;margin:12px 0}
 .home-pirate .stack .btn-soft{background:#fffaf0;color:#173b49}
+.crew-table-join{margin-top:13px;border-top:1px solid var(--line);padding-top:12px}
+.crew-table-join label{display:block;font-size:12px;font-weight:800;color:var(--navy);margin-bottom:7px}
+.crew-table-join select{width:100%;height:39px;border:1px solid var(--line);background:white;border-radius:8px;color:var(--navy);padding:0 10px;font-size:16px;margin-bottom:8px}
+.crew-table-join .btn{width:100%}
+.crew-table-join .crew-add{margin-top:7px}
+.crew-table-join .crew-info{margin-top:8px}
+.crew-table-join .crew-new-label{margin-top:14px}
 
   </style>
 </head>
@@ -684,6 +691,23 @@ body{background:#0c3440;color:#183f45}
       const selected=firstPlayer(getCurrent())?.id===p.id;
       return `<div class="crew-row" draggable="true" data-crew-id="${h(p.id)}"><button class="starter-select ${selected?'selected':''}" data-action="crew-first" data-player="${h(p.id)}" aria-label="Choisir ${h(p.name)} pour commencer" title="Qui commence ?">${STARTER_SWORDS}</button><input data-crew-rename="${h(p.id)}" maxlength="26" aria-label="Nom de ${h(p.name)}" value="${h(p.name)}"><button data-action="crew-up" data-player="${h(p.id)}" ${i===0?'disabled':''} aria-label="Monter">↑</button><button data-action="crew-down" data-player="${h(p.id)}" ${i===game.players.length-1?'disabled':''} aria-label="Descendre">↓</button></div>`;
     }
+    function availableTablePlayers(){
+      const table=game?.tableId?tableById(game.tableId):null;
+      return table?table.players.filter(p=>!game.players.some(gp=>gp.id===p.id)):[];
+    }
+    function joinCrewPlayer(member){
+      if(!game||game.finished||game.players.length>=MAX_PLAYERS)return false;
+      if(game.players.some(p=>p.id===member.id)){toast('Ce joueur participe déjà.');return false;}
+      const player={id:member.id,name:member.name,joinedRound:game.currentRound};
+      game.players.push(player);
+      for(const round of game.rounds){
+        for(const k of ['bids','tricks','bonuses','originalBids','harryDelta'])round[k][player.id]=0;
+        round.allowFailedBonus[player.id]=false;
+      }
+      save();
+      refreshCrewList();
+      return true;
+    }
     function refreshCrewList(){
       const list=$app.querySelector('.crew-list');
       if(!list)return;
@@ -692,6 +716,14 @@ body{background:#0c3440;color:#183f45}
       if(count)count.textContent=game.players.length+'/'+MAX_PLAYERS;
       const add=$app.querySelector('[data-action="crew-add"]');
       if(add)add.disabled=game.players.length>=MAX_PLAYERS;
+      const memberSelect=$app.querySelector('[data-crew-table-player]');
+      if(memberSelect){
+        const available=availableTablePlayers();
+        memberSelect.innerHTML=available.map(p=>`<option value="${h(p.id)}">${h(p.name)}</option>`).join('');
+        memberSelect.disabled=!available.length||game.players.length>=MAX_PLAYERS;
+        const join=$app.querySelector('[data-action="crew-join-table"]');
+        if(join)join.disabled=memberSelect.disabled;
+      }
     }
     function moveCrew(pid,to){
       const from=game.players.findIndex(p=>p.id===pid);
@@ -758,7 +790,7 @@ body{background:#0c3440;color:#183f45}
 
     function finalPage(){
       const rank=leaderboard(),lead=rank[0]?.score??0,winners=rank.filter(p=>p.score===lead).map(p=>p.name),total=game.rounds.filter(r=>r.phase==='complete').length;
-      return `${topbar()}<main class="view"><div class="final-title"><div class="final-icon">🏆</div><h1>${winners.length===1?'Victoire de '+h(winners[0])+' !':'Victoire partagée !'}</h1><p>${total} manche${total>1?'s':''} validée${total>1?'s':''} · ${fmt(lead)} pts</p></div><div class="grid-legend" style="display:flex;justify-content:space-between"><span>Classement final</span><span>Points</span></div><div class="final-list">${rank.map((p,i)=>`<div class="final-row"><span class="position">${i===0?'♛':i+1}</span><span><strong>${h(p.name)}</strong></span><strong>${fmt(p.score)}</strong></div>`).join('')}</div><div class="final-actions"><button class="btn btn-soft btn-full" data-action="open-score-details">Voir le détail des scores</button><button class="btn btn-primary btn-full" data-action="replay">Revanche avec les mêmes joueurs →</button><button class="btn btn-soft btn-full" data-action="setup">Nouvel équipage</button></div></main>`;
+      return `${topbar()}<main class="view"><div class="final-title"><div class="final-icon">🏆</div><h1>${winners.length===1?'Victoire de '+h(winners[0])+' !':'Victoire partagée !'}</h1><p>${total} manche${total>1?'s':''} validée${total>1?'s':''} · ${fmt(lead)} pts</p></div><div class="grid-legend" style="display:flex;justify-content:space-between"><span>Classement final</span><span>Points</span></div><div class="final-list">${rank.map((p,i)=>`<div class="final-row"><span class="position">${i===0?'♛':i+1}</span><span><strong>${h(p.name)}</strong></span><strong>${fmt(p.score)}</strong></div>`).join('')}</div><div class="final-actions"><button class="btn btn-soft btn-full" data-action="open-score-details">Voir le détail des scores</button><button class="btn btn-primary btn-full" data-action="final-return-table">${game.tableId&&tableById(game.tableId)?'Revenir à la table →':'Revenir à mes tables →'}</button></div></main>`;
     }
 
     function finalScoreDetails(){
@@ -775,7 +807,7 @@ body{background:#0c3440;color:#183f45}
     function modalHTML(){
       if(!modal)return'';
       if(modal.type==='score-details')return finalScoreDetails();
-      if(modal.type==='crew')return `<div class="modal-backdrop sheet-wrap"><section class="sheet crew-sheet" role="dialog" aria-modal="true" aria-label="Gérer les joueurs"><div class="sheet-head"><h2>Gérer les joueurs</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="crew-list">${game.players.map(crewRow).join('')}</div><div class="crew-add"><input data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" aria-label="Ajouter un joueur" title="Ajouter un joueur" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+</button></div><p class="crew-info">Nouveau joueur : entre avec 0 points. <span data-crew-count>${game.players.length}/${MAX_PLAYERS}</span></p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence le tour</span></p><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
+      if(modal.type==='crew')return `<div class="modal-backdrop sheet-wrap"><section class="sheet crew-sheet" role="dialog" aria-modal="true" aria-label="Gérer les joueurs"><div class="sheet-head"><h2>Gérer les joueurs</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="crew-list">${game.players.map(crewRow).join('')}</div>${game.tableId&&tableById(game.tableId)?`<div class="crew-table-join"><label for="crew-table-join">Ajouter un joueur de la table</label>${availableTablePlayers().length?`<select id="crew-table-join" data-crew-table-player aria-label="Joueur de la table qui rejoint la partie">${availableTablePlayers().map(p=>`<option value="${h(p.id)}">${h(p.name)}</option>`).join('')}</select><button class="btn btn-soft" data-action="crew-join-table" ${game.players.length>=MAX_PLAYERS?'disabled':''}>Ajouter à la partie</button>`:'<p class="crew-info">Tous les joueurs de cette table participent déjà.</p>'}<label class="crew-new-label" for="crew-new-name">Ou ajouter un nouveau pirate</label></div>`:''}<div class="crew-add"><input id="crew-new-name" data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" aria-label="Ajouter un nouveau pirate" title="Ajouter un nouveau pirate" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+</button></div><p class="crew-info">${game.tableId?'Le nouveau pirate est aussi ajouté à la table. ':''}Nouveau joueur : entre avec 0 points. <span data-crew-count>${game.players.length}/${MAX_PLAYERS}</span></p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence le tour</span></p><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
       if(modal.type==='bonus-list'){
         const r=activeRound();
         return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Bonus des joueurs"><div class="sheet-head"><h2>💰 Bonus</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div><div class="people-modal">${game.players.map(p=>`<div class="people-modal-row"><span class="people-modal-name">${h(p.name)}</span><span class="people-modal-value">${fmt(r.bonuses[p.id]||0)}</span><button class="count-btn" data-action="bonus-minus" data-player="${h(p.id)}" aria-label="Retirer 5 points de bonus à ${h(p.name)}">−</button><button class="count-btn" data-action="bonus-plus" data-player="${h(p.id)}" aria-label="Ajouter 5 points de bonus à ${h(p.name)}">+</button></div>`).join('')}</div>${rulesHTML()}<div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button></div></section></div>`;
@@ -1084,6 +1116,11 @@ body{background:#0c3440;color:#183f45}
       if(a==='crew-up'||a==='crew-down'){
         const i=game.players.findIndex(p=>p.id===pid);moveCrew(pid,i+(a==='crew-up'?-1:1));return;
       }
+      if(a==='crew-join-table'){
+        const member=availableTablePlayers().find(p=>p.id===$app.querySelector('[data-crew-table-player]')?.value);
+        if(!member){toast('Sélectionne un joueur de la table.');return;}
+        joinCrewPlayer(member);return;
+      }
       if(a==='crew-add'){
         const input=$app.querySelector('[data-crew-new]');
         const name=input?.value.trim();
@@ -1095,13 +1132,8 @@ body{background:#0c3440;color:#183f45}
           member={id:id(),name};table.players.push(member);
           if(!persistTables()){table.players.pop();return;}
         }
-        const player={id:member?.id||id(),name:member?.name||name,joinedRound:game.currentRound};
-        game.players.push(player);
-        for(const round of game.rounds){
-          for(const k of ['bids','tricks','bonuses','originalBids','harryDelta'])round[k][player.id]=0;
-          round.allowFailedBonus[player.id]=false;
-        }
-        input.value='';save();refreshCrewList();return;
+        if(joinCrewPlayer(member||{id:id(),name}))input.value='';
+        return;
       }
       if(a==='open-finish'){modal={type:'finish'};render();return;}
       if(a==='confirm-finish'){game.finished=true;screen='final';modal=null;save();render(true);return;}
@@ -1131,6 +1163,15 @@ body{background:#0c3440;color:#183f45}
 
         if(next==='setup'){draftNames=['',''];screen='setup';render(true);return;}
         if(next==='table-start'){const t=currentTable();if(t)startTableGame(t.players.filter(p=>chosenTablePlayers.includes(p.id)));return;}
+      }
+      if(a==='final-return-table'){
+        if(!game?.finished)return;
+        const table=game.tableId?tableById(game.tableId):null;
+        activeTableId=table?.id||null;
+        screen=table?'table':'tables';
+        modal=null;
+        render(true);
+        return;
       }
       if(a==='replay'){const old=game;game=blankGame(old.players.map(p=>p.name));if(old.tableId){game.tableId=old.tableId;game.gameId=id();game.players=old.players.map(p=>({...p,joinedRound:1}));game.rounds=[newRound(1,game.players)];}screen='game';displayRound=1;reviewingBids=false;save();render(true);return;}
     });
