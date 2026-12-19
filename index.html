@@ -1126,9 +1126,13 @@ body{background:#0c3440;color:#183f45}
         const name=input?.value.trim();
         if(!name||game.players.length>=MAX_PLAYERS)return;
         const table=game.tableId?tableById(game.tableId):null;
-        let member=table?.players.find(p=>p.name.toLocaleLowerCase('fr-FR')===name.toLocaleLowerCase('fr-FR'));
-        if(member&&game.players.some(p=>p.id===member.id)){toast('Ce joueur participe déjà.');return;}
-        if(!member&&table){
+        const existing=table?.players.find(p=>p.name.toLocaleLowerCase('fr-FR')===name.toLocaleLowerCase('fr-FR'));
+        if(existing){
+          toast(game.players.some(p=>p.id===existing.id)?'Ce joueur participe déjà.':'Ce joueur existe dans la table : sélectionne-le dans la liste.');
+          return;
+        }
+        let member=null;
+        if(table){
           member={id:id(),name};table.players.push(member);
           if(!persistTables()){table.players.pop();return;}
         }
