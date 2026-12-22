@@ -460,7 +460,7 @@ body{background:#0c3440;color:#183f45}
 .tables-row{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:11px 0;border-bottom:1px solid var(--line);color:var(--navy);font-size:13px}
 .tables-row:last-child{border-bottom:0}
 .tables-inline{display:flex;gap:8px;margin:10px 0}
-.tables-inline .field-input{flex:1}
+.tables-inline .field-input{flex:1;min-width:0}.toast:not(.round-feedback){white-space:normal}.management summary{cursor:pointer}
 .tables-inline .btn{flex-shrink:0}
 .tables-back{background:none;border:0;padding:0 0 14px;color:var(--teal);font-weight:850;text-align:left}
 .tables-choose{display:flex;align-items:center;gap:10px;width:100%;padding:12px 10px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--white);color:var(--navy);font-weight:750}
@@ -589,13 +589,13 @@ body{background:#0c3440;color:#183f45}
     }
     function activeRound(){return game?.rounds.find(r=>r.number===displayRound);}
     function getCurrent(){return game?.rounds.find(r=>r.number===game.currentRound);}
-    function roundScore(r,pid){
-      const joined=game.players.find(p=>p.id===pid)?.joinedRound||1;
+    function roundScore(r,pid,source=game){
+      const joined=source.players.find(p=>p.id===pid)?.joinedRound||1;
       if(r.number<joined)return {base:0,bonus:0,total:0,success:false};
       const bid=r.bids[pid]||0, tricks=r.tricks[pid]||0;
       const success=bid===tricks;
       const base=bid===0?(success?1:-1)*r.number*10:(success?bid*20:-10*Math.abs(bid-tricks));
-      const bonus=(success||game.allowFailedBonusGlobal)?(r.bonuses[pid]||0):0;
+      const bonus=(success||source.allowFailedBonusGlobal)?(r.bonuses[pid]||0):0;
       return {base,bonus,total:base+bonus,success};
     }
     function leaderboard(){
@@ -669,6 +669,7 @@ body{background:#0c3440;color:#183f45}
     }
     function tableRanking(table){
       const all=new Map();
+      for(const player of table.former||[])all.set(player.id,{...player,archived:true});
       for(const player of table.players||[])all.set(player.id,{id:player.id,name:player.name,archived:player.archived===true});
       // Historical participants remain ranked, including members archived in P2.
       for(const item of tableSummary(table.id))for(const participant of item.players||[]){
@@ -724,11 +725,173 @@ body{background:#0c3440;color:#183f45}
       game.rounds[0].starterId=participants.some(p=>p.id===tableStarterId)?tableStarterId:participants[0].id;
       screen='game';displayRound=1;reviewingBids=false;modal=null;save();render(true);
     }
+    function archivedRounds(item){
+      const totals=new Map();
+      return item.rounds.map(r=>`<details class="tables-card">
+        <summary style="cursor:pointer;font-weight:800">Manche ${r.number}</summary>
+        ${item.players.filter(p=>p.joinedRound<=r.number).map(p=>{
+          const score=roundScore(r,p.id,item);
+          const total=(totals.get(p.id)||0)+score.total;
+          totals.set(p.id,total);
+          return `<div class="tables-row"><span><strong>${h(p.name)}</strong>
+            <small style="display:block">Pari ${r.bids[p.id]} · Plis ${r.tricks[p.id]}</small>
+            <small>Score ${fmt(score.base)} · Bonus ${fmt(score.bonus)}</small></span>
+            <span style="text-align:right">${fmt(score.total)} pts<small style="display:block">Cumul ${total}</small></span></div>`;
+        }).join('')}
+        ${r.kraken?`<p class="tables-caption">Kraken · ${r.kraken}</p>`:''}
+      </details>`).join('');
+    }
+
+    function management(table){
+      return `<section class="tables-card"><h2>Gérer la table</h2>
+        <div class="tables-inline"><input class="field-input" aria-label="Nom de la table" maxlength="40" value="${h(table.name)}"><button class="btn btn-dark" data-action="manage-rename">Renommer</button></div>
+        ${table.players.map((p,i)=>`<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:10px">
+          <div class="tables-inline"><input class="field-input" aria-label="Nom du joueur ${i+1}" maxlength="26" value="${h(p.name)}"><button class="btn btn-dark" data-action="manage-rename" data-player="${p.id}">Renommer</button></div>
+          <div class="tables-inline">
+          ${['Monter','Descendre'].map((label,j)=>`<button class="btn btn-soft" aria-label="${label} ${h(p.name)}" data-action="manage-${j?'down':'up'}" data-player="${p.id}" ${i===(j?table.players.length-1:0)?'disabled':''}>${j?'↓':'↑'}</button>`).join('')}
+          <button class="btn btn-soft" data-action="manage-archive" data-player="${p.id}">Archiver</button></div></div>`).join('')}
+        ${(table.former||[]).map(p=>`<div class="tables-row"><span>${h(p.name)}<small style="display:block">Ancien joueur</small></span><button class="btn btn-soft" data-action="manage-restore" data-player="${p.id}">Réintégrer</button></div>`).join('')}
+        <button class="btn btn-soft btn-full" style="margin-top:16px;color:#982d21" data-action="manage-delete">Supprimer la table</button>
+      </section>`;
+    }
+
+    // Roll back earlier writes if the browser refuses a later one (e.g. quota).
+    function commitData(nextTables,nextHistory=tableHistory,nextGame=game){
+      const undo=[];
+      try{
+        for(const [key,value,old] of [[TABLES_KEY,nextTables,tables],[HISTORY_KEY,nextHistory,tableHistory],[KEY,nextGame,game]]){
+          if(value===old)continue;
+          const previous=localStorage.getItem(key);
+          if(value===null)localStorage.removeItem(key);
+          else localStorage.setItem(key,JSON.stringify(value));
+          undo.push(()=>previous===null?localStorage.removeItem(key):localStorage.setItem(key,previous));
+        }
+      }catch(error){
+        for(const restore of undo.reverse())restore();
+        toast('Enregistrement impossible. Vérifie l’espace disponible.');
+        return false;
+      }
+      tables=nextTables;tableHistory=nextHistory;game=nextGame;
+      return true;
+    }
+
+    function manageTable(action,pid,button){
+      const next=structuredClone(tables),t=next.find(t=>t.id===activeTableId);
+      if(!t)return;
+      const live=game?.tableId===t.id&&!game.finished;
+      const i=t.players.findIndex(p=>p.id===pid);
+      const duplicate=name=>t.players.some(p=>p.id!==pid&&p.name.toLocaleLowerCase('fr')===name.toLocaleLowerCase('fr'));
+      let updated=game;
+      if(action==='manage-delete'){
+        if(live)return toast('Termine la partie en cours avant de supprimer la table.');
+        if(!confirm('Supprimer « '+t.name+' » et tout son historique ? Cette action est définitive.'))return;
+        if(!commitData(next.filter(x=>x!==t),tableHistory.filter(x=>x.tableId!==t.id),game?.tableId===t.id?null:game))return;
+        screen='tables';activeTableId=null;
+      }else{
+        if(action==='manage-rename'){
+          const name=button.previousElementSibling.value.trim();
+          if(!name)return toast('Indique un nom.');
+          if(pid&&duplicate(name))return toast('Ce nom est déjà utilisé.');
+          (pid?t.players[i]:t).name=name;
+          if(pid&&live){
+            updated=structuredClone(game);
+            const player=updated.players.find(p=>p.id===pid);
+            if(player)player.name=name;
+          }
+        }else if(action==='manage-archive'){
+          if(live&&game.players.some(p=>p.id===pid))return toast('Ce joueur participe à la partie en cours.');
+          if(!confirm('Archiver '+t.players[i].name+' ? Ses scores resteront dans les classements.'))return;
+          (t.former??=[]).push(...t.players.splice(i,1));
+        }else if(action==='manage-restore'){
+          const index=t.former.findIndex(p=>p.id===pid);
+          if(duplicate(t.former[index].name))return toast('Renomme d’abord le joueur actif qui porte ce nom.');
+          t.players.push(...t.former.splice(index,1));
+        }else{
+          const j=i+(action==='manage-up'?-1:1);
+          [t.players[i],t.players[j]]=[t.players[j],t.players[i]];
+        }
+        if(!commitData(next,tableHistory,updated))return;
+      }
+      const scroll=$app.querySelector('.tables-scroll').scrollTop;
+      render();
+      if(screen==='table'){ $app.querySelector('.management').open=true; $app.querySelector('.tables-scroll').scrollTop=scroll; }
+    }
+    function exportTables(){
+      const blob=new Blob([JSON.stringify({format:'skull-king-tables-v1',tables,history:tableHistory})],{type:'application/json'});
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(blob);
+      link.download='mes-tables-'+new Date().toISOString().slice(0,10)+'.json';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    }
+
+    function validateBackup(data){
+      function check(ok){if(!ok)throw Error('Sauvegarde invalide');}
+      function ids(list){
+        const result=new Set();
+        for(const p of list){
+          check(typeof p.id==='string'&&/^[a-z0-9]{1,32}$/.test(p.id)&&!(p.id in Object.prototype)&&!result.has(p.id));
+          result.add(p.id);
+        }
+        return result;
+      }
+      const named=p=>typeof p.name==='string'&&p.name.trim()&&p.name.length<=100;
+      const int=Number.isSafeInteger;
+      const date=n=>int(n)&&n>=0&&n<=8640000000000000;
+      check(data.format==='skull-king-tables-v1'&&Array.isArray(data.tables)&&Array.isArray(data.history));
+      ids(data.tables);ids(data.history);
+      const members=new Map();
+      for(const t of data.tables){
+        check(named(t)&&date(t.created)&&Array.isArray(t.players)&&(t.former===undefined||Array.isArray(t.former)));
+        const people=[...t.players,...(t.former||[])];
+        check(people.every(named));
+        members.set(t.id,ids(people));
+      }
+      for(const item of data.history){
+        check(members.has(item.tableId)&&date(item.finishedAt)&&date(item.created)&&typeof item.allowFailedBonusGlobal==='boolean');
+        check(Array.isArray(item.players)&&item.players.length>=2&&item.players.length<=MAX_PLAYERS);
+        check(Array.isArray(item.rounds)&&item.roundsCompleted===item.rounds.length&&item.rounds.length<=TOTAL_ROUNDS);
+        ids(item.players);
+        for(const [i,p] of item.players.entries()){
+          check(named(p)&&members.get(item.tableId).has(p.id)&&int(p.score)&&int(p.joinedRound)&&p.joinedRound>=1&&p.joinedRound<=item.rounds.length+1);
+          const prev=item.players[i-1];
+          check((!prev||prev.score>=p.score)&&p.rank===(prev?.score===p.score?prev.rank:i+1));
+          let total=0;
+          for(const [j,r] of item.rounds.entries()){
+            check(r.number===j+1&&r.phase==='complete'&&int(r.kraken)&&r.kraken>=0);
+            if(r.number<p.joinedRound)continue;
+            for(const field of ['bids','tricks','bonuses'])check(int(r[field][p.id]));
+            check(r.bids[p.id]>=0&&r.tricks[p.id]>=0);
+            total+=roundScore(r,p.id,item).total;
+          }
+          check(total===p.score);
+        }
+        for(const r of item.rounds)check(item.players.reduce((n,p)=>p.joinedRound<=r.number?n+r.tricks[p.id]:n,r.kraken)===r.number);
+      }
+    }
+
+    async function importTables(file){
+      if(!file)return;
+      let data;
+      try{
+        data=JSON.parse(await file.text());
+        validateBackup(data);
+      }catch(error){return toast('Sauvegarde invalide ou incompatible. Aucun changement.');}
+      if(screen!=='tables')return;
+      const fresh=data.tables.filter(t=>!tableById(t.id));
+      const games=data.history.filter(g=>fresh.some(t=>t.id===g.tableId));
+      if(games.some(g=>tableHistory.some(x=>x.id===g.id)))return toast('Conflit entre deux parties. Import annulé.');
+      if(!fresh.length)return toast('Aucune nouvelle table. Les tables existantes sont conservées.');
+      const skipped=data.tables.length-fresh.length;
+      if(!confirm('Importer '+plural(fresh.length,'table','tables')+' et '+plural(games.length,'partie','parties')+' ?'+(skipped?'\n'+plural(skipped,'table déjà présente, ignorée','tables déjà présentes, ignorées')+'.':'')))return;
+      if(commitData([...tables,...fresh],[...tableHistory,...games])){render();toast('Import terminé.');}
+    }
+
     function tablePages(){
       const table=currentTable();
       const back='<button class="tables-back" data-action="tables">← Mes tables</button>';
       if(screen==='tables'){
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><span class="tables-eyebrow">Jouer ensemble</span><h1 class="tables-title">Mes tables</h1><p class="tables-intro">Retrouve tes groupes de joueurs et les résultats des parties terminées.</p><button class="btn btn-primary btn-full" data-action="new-table">+ Créer une table</button>${tables.length?tables.map(t=>`<section class="tables-card"><button class="tables-action" data-action="open-table" data-table="${h(t.id)}"><span><strong>${h(t.name)}</strong><span style="display:block" class="tables-caption">${plural(t.players.length,'joueur','joueurs')} · ${plural(tableSummary(t.id).length,'partie terminée','parties terminées')}</span></span><span aria-hidden="true">→</span></button></section>`).join(''):'<p class="tables-empty">Aucune table pour le moment. Crée ton premier groupe de joueurs.</p>'}</div></main>`;
+        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><span class="tables-eyebrow">Jouer ensemble</span><h1 class="tables-title">Mes tables</h1><p class="tables-intro">Retrouve tes groupes de joueurs et les résultats des parties terminées.</p><button class="btn btn-primary btn-full" data-action="new-table">+ Créer une table</button>${tables.length?tables.map(t=>`<section class="tables-card"><button class="tables-action" data-action="open-table" data-table="${h(t.id)}"><span><strong>${h(t.name)}</strong><span style="display:block" class="tables-caption">${plural(t.players.length,'joueur','joueurs')} · ${plural(tableSummary(t.id).length,'partie terminée','parties terminées')}</span></span><span aria-hidden="true">→</span></button></section>`).join(''):'<p class="tables-empty">Aucune table pour le moment. Crée ton premier groupe de joueurs.</p>'}<section class="tables-card"><h2>Sauvegarde</h2><p class="tables-caption">Les tables, joueurs et parties terminées sont enregistrés sur cet appareil. L’import ajoute uniquement les nouvelles tables.</p><button class="btn btn-soft btn-full" data-action="export-tables" ${tables.length?'':'disabled'}>Exporter mes tables</button><button class="btn btn-soft btn-full" style="margin-top:8px" data-action="import-tables">Importer un fichier JSON</button><input type="file" accept=".json,application/json" hidden id="backup-file"></section></div></main>`;
       }
       if(screen==='new-table'){
         return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}<h1 class="tables-title">Nouvelle table</h1><p class="tables-intro">Donne un nom à ton groupe. Tu ajouteras ensuite les joueurs.</p><label for="new-table-name" class="tables-eyebrow">Nom de la table</label><input id="new-table-name" class="field-input" style="width:100%;margin:12px 0" maxlength="40" placeholder="Ex. Les pirates du dimanche" autocomplete="off"><button class="btn btn-primary btn-full" data-action="save-table">Créer la table</button></div></main>`;
@@ -736,7 +899,7 @@ body{background:#0c3440;color:#183f45}
       if(!table){screen='tables';return tablePages();}
       if(screen==='table'){
         const history=tableSummary(table.id);
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}<span class="tables-eyebrow">Ta table</span><h1 class="tables-title">${h(table.name)}</h1><p class="tables-intro">${plural(table.players.length,'joueur enregistré','joueurs enregistrés')} · ${plural(history.length,'partie terminée','parties terminées')}</p><button class="btn btn-primary btn-full" data-action="table-select" ${table.players.length<2?'disabled':''}>Nouvelle partie →</button><button class="btn btn-soft btn-full" style="margin-top:9px" data-action="table-stats">Statistiques et classements →</button><section class="tables-card"><h2>Joueurs de la table</h2>${table.players.length?table.players.map((p,i)=>`<div class="tables-row"><span>${i+1}. ${h(p.name)}</span></div>`).join(''):'<p class="tables-caption">Ajoute au moins deux joueurs pour commencer une partie.</p>'}<div class="tables-inline"><input class="field-input" data-table-new-player maxlength="26" placeholder="Nom du pirate" aria-label="Nouveau joueur de la table"><button class="btn btn-dark" data-action="table-add-player">Ajouter</button></div><p class="tables-caption">Le renommage et l’archivage des joueurs arriveront dans P2.</p></section><section class="tables-card"><h2>Historique des parties</h2>${history.length?history.map(item=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong style="font:800 13px system-ui">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption" style="display:block">${plural(item.roundsCompleted,'manche jouée','manches jouées')} · ${plural(item.players.length,'joueur','joueurs')}</span></span><span>Voir →</span></button>`).join(''):'<p class="tables-caption">Les parties terminées depuis cette table apparaîtront ici.</p>'}</section></div></main>`;
+        return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}<span class="tables-eyebrow">Ta table</span><h1 class="tables-title">${h(table.name)}</h1><p class="tables-intro">${plural(table.players.length,'joueur enregistré','joueurs enregistrés')} · ${plural(history.length,'partie terminée','parties terminées')}</p><button class="btn btn-primary btn-full" data-action="table-select" ${table.players.length<2?'disabled':''}>Nouvelle partie →</button><button class="btn btn-soft btn-full" style="margin-top:9px" data-action="table-stats">Statistiques et classements →</button><section class="tables-card"><h2>Joueurs de la table</h2>${table.players.length?table.players.map((p,i)=>`<div class="tables-row"><span>${i+1}. ${h(p.name)}</span></div>`).join(''):'<p class="tables-caption">Ajoute au moins deux joueurs pour commencer une partie.</p>'}<div class="tables-inline"><input class="field-input" data-table-new-player maxlength="26" placeholder="Nom du pirate" aria-label="Nouveau joueur de la table"><button class="btn btn-dark" data-action="table-add-player">Ajouter</button></div></section><details class="management"><summary class="btn btn-soft btn-full">Gérer la table et les joueurs</summary>${management(table)}</details><section class="tables-card"><h2>Historique des parties</h2>${history.length?history.map(item=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong style="font:800 13px system-ui">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption" style="display:block">${plural(item.roundsCompleted,'manche jouée','manches jouées')} · ${plural(item.players.length,'joueur','joueurs')}</span></span><span>Voir →</span></button>`).join(''):'<p class="tables-caption">Les parties terminées depuis cette table apparaîtront ici.</p>'}</section></div></main>`;
       }
       if(screen==='table-stats')return tableStatsPage(table);
       if(screen==='player-stats')return playerStatsPage(table);
@@ -747,7 +910,7 @@ body{background:#0c3440;color:#183f45}
       if(screen==='history-detail'){
         const item=tableHistory.find(x=>x.id===activeHistoryId&&x.tableId===table.id);
         if(!item){screen='table';return tablePages();}
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="history-back" data-table="${h(table.id)}">← ${historyReturnScreen==='player-stats'?'Fiche joueur':h(table.name)}</button><span class="tables-eyebrow">Partie terminée</span><h1 class="tables-title">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</h1><p class="tables-intro">${plural(item.roundsCompleted,'manche validée','manches validées')} · ${plural(item.players.length,'joueur','joueurs')}</p><section class="tables-card"><h2>Classement final</h2>${item.players.map((p,i)=>`<div class="tables-row"><span><strong>${p.rank}. ${h(p.name)}</strong>${p.joinedRound>1?`<small style="display:block;color:var(--muted)">Arrivé à la manche ${p.joinedRound}</small>`:''}</span><span class="tables-score">${fmt(p.score)} pts</span></div>`).join('')}</section></div></main>`;
+        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="history-back" data-table="${h(table.id)}">← ${historyReturnScreen==='player-stats'?'Fiche joueur':h(table.name)}</button><span class="tables-eyebrow">Partie terminée</span><h1 class="tables-title">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</h1><p class="tables-intro">${plural(item.roundsCompleted,'manche validée','manches validées')} · ${plural(item.players.length,'joueur','joueurs')}</p><section class="tables-card"><h2>Classement final</h2>${item.players.map((p,i)=>`<div class="tables-row"><span><strong>${p.rank}. ${h(p.name)}</strong>${p.joinedRound>1?`<small style="display:block;color:var(--muted)">Arrivé à la manche ${p.joinedRound}</small>`:''}</span><span class="tables-score">${fmt(p.score)} pts</span></div>`).join('')}</section>${archivedRounds(item)}</div></main>`;
       }
       return '';
     }
@@ -1053,7 +1216,7 @@ body{background:#0c3440;color:#183f45}
     $app.addEventListener('input',(e)=>{
       if(e.target.matches('[data-crew-rename]')){
         const p=game?.players.find(x=>x.id===e.target.dataset.crewRename);
-        if(p){p.name=e.target.value;const t=game.tableId?tableById(game.tableId):null;const member=t?.players.find(x=>x.id===p.id);if(member){member.name=p.name;persistTables();}save();}
+        if(p){p.name=e.target.value;const t=game.tableId?tableById(game.tableId):null;const member=t?.players.find(x=>x.id===p.id);if(member&&p.name.trim()){member.name=p.name.trim();persistTables();}save();}
       }
     });
     $app.addEventListener('keydown',(e)=>{
@@ -1100,6 +1263,9 @@ body{background:#0c3440;color:#183f45}
       const button=e.target.closest('[data-action]');if(!button||button.disabled)return;
       const a=button.dataset.action,pid=button.dataset.player;
 
+      if(a.startsWith('manage-'))return manageTable(a,pid,button);
+      if(a==='export-tables')return exportTables();
+      if(a==='import-tables')return $app.querySelector('#backup-file').click();
       if(a==='tables'){activeTableId=null;screen='tables';modal=null;render(true);return;}
       if(a==='table-stats'){
         if(!currentTable())return;
@@ -1264,7 +1430,7 @@ body{background:#0c3440;color:#183f45}
           modal=null;render(true);return;
         }
         if(modal?.type==='crew'){
-          for(const p of game.players)p.name=p.name.trim()||'Pirate';
+          for(const p of game.players)p.name=p.name.trim()||tableById(game.tableId)?.players.find(m=>m.id===p.id)?.name||'Pirate';
           save();modal=null;render();return;
         }
         // The underlying game UI has already been updated by the counters.
@@ -1302,6 +1468,12 @@ body{background:#0c3440;color:#183f45}
     });
     $app.addEventListener('dragend',()=>{movingCrewId=null;});
     document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&modal){modal=null;render();}});
+    $app.addEventListener('change',e=>{
+      if(e.target.id!=='backup-file')return;
+      const file=e.target.files[0];
+      e.target.value='';
+      importTables(file);
+    });
     tables=loadCollection(TABLES_KEY);
     tableHistory=loadCollection(HISTORY_KEY);
     game=load();
