@@ -481,13 +481,33 @@ body{background:#0c3440;color:#183f45}
 
 /* Statistiques et classements P1 */
 
-.tables-view.table-green{background:#0e4550}
-.table-green .setup-head h1,.table-green .table-name.tables-title{color:white}
-.table-green .tables-back,.table-green .field-row .table-icon{color:#ffb66f}
-.table-green .tables-intro{color:#d5ebe7}
-.table-green .field-row .table-icon:active{background:#ffffff18}
-.table-list .setup-head{padding-inline:0}
-.table-list{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+/* Tables — shared page tokens, navigation, headings and form controls */
+.tables-view.table-green{
+  --table-surface:#0e4550;
+  --table-heading:#fff;
+  --table-accent:#ffb66f;
+  --table-secondary:#d5ebe7;
+  --table-gutter:14px;
+  --table-gap:12px;
+  --table-target:44px;
+  background:var(--table-surface);
+}
+.table-green .tables-scroll{padding:0 var(--table-gutter) max(20px,env(safe-area-inset-bottom))}
+.table-header{margin-bottom:var(--table-gap)}
+.table-header .tables-back{
+  display:inline-flex;align-items:center;vertical-align:top;
+  height:var(--table-target);margin:0;padding:0;
+  font:800 14px/20px system-ui,sans-serif;
+  color:var(--table-accent);appearance:none;
+}
+.table-header .table-member{display:flex;align-items:center;min-height:40px;padding:0}
+.table-header h1{margin:0;font:800 24px/1.2 Georgia,serif;color:var(--table-heading)}
+.table-header .tables-intro{margin:4px 0 0;color:var(--table-secondary)}
+.table-header .table-icon,.table-form .tables-eyebrow{color:var(--table-accent)}
+.table-header .table-icon:active{background:#ffffff18}
+.table-header button:focus-visible,.table-form input:focus-visible{outline-color:var(--table-accent)}
+.table-form{display:grid;gap:var(--table-gap);padding-top:var(--table-gap)}
+.table-form .field-input{width:100%;height:var(--table-target)}
 .table-history-nav{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;gap:4px;padding-top:10px}
 .table-history-nav .btn{font-size:12px;padding:0 10px;min-height:40px}
 .table-confirm{overflow-wrap:anywhere}
@@ -502,7 +522,6 @@ body{background:#0c3440;color:#183f45}
 .table-delete{background:#fce4e1;color:#952f2c;border:0;border-radius:10px;font-size:13px;font-weight:700;min-height:44px;width:100%;margin-bottom:5px}
 .table-member{padding:3px 0;gap:4px}
 .table-member .field-input{width:0;height:32px;min-height:0;padding:0 5px}
-.table-member .tables-title{margin:0}
 .tables-row.table-member .table-name,.tables-row.table-member .field-input{font:600 16px system-ui}
 .tables-row.table-member .field-input{background:transparent;padding:0;border:0;border-radius:0;box-shadow:inset 0 -2px var(--teal)}
 
@@ -853,22 +872,42 @@ body{background:#0c3440;color:#183f45}
       }
       render();
     }
+    // One layout keeps navigation aligned regardless of title length or content.
+    function tableLayout({title,back='tables',subtitle='',edit='',content,footer=''}){
+      const destination=back==='home'?'à l’accueil':'à mes tables';
+      return `${topbar()}<main class="view tables-view table-green">
+        <div class="tables-scroll">
+          <header class="table-header">
+            <button type="button" class="tables-back" data-action="${back}" aria-label="Retour ${destination}">← Retour</button>
+            <div class="table-member"><h1 class="table-name">${h(title)}</h1>${edit}</div>
+            ${subtitle?`<p class="tables-intro">${h(subtitle)}</p>`:''}
+          </header>
+          ${content}
+        </div>${footer?`<footer class="footer-dock">${footer}</footer>`:''}
+      </main>`;
+    }
     function tablePages(){
       const table=currentTable();
-      const back='<button class="tables-back" data-action="tables">← Mes tables</button>';
       if(screen==='tables'){
-        return `${topbar()}<main class="view tables-view table-green"><div class="setup-scroll table-list">
-          <div class="setup-head"><button class="tables-back" data-action="home">← Retour</button><h1>Mes tables</h1></div>
+        return tableLayout({title:'Mes tables',back:'home',content:`<div class="table-list">
           ${tables.map(t=>`<div class="field-row">
             <button class="field-input tables-action" data-action="open-table" data-table="${h(t.id)}">
               <span><strong>${h(t.name)}</strong><span class="tables-caption">${plural(t.players.length,'joueur','joueurs')} · ${plural(tableSummary(t.id).length,'partie terminée','parties terminées')}</span></span>
               <span aria-hidden="true">→</span>
             </button></div>`).join('')}
           <button class="btn btn-soft add-player" data-action="new-table">+ Créer une table</button>
-        </div></main>`;
+        </div>`});
       }
       if(screen==='new-table'){
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}<h1 class="tables-title">Nouvelle table</h1><p class="tables-intro">Donne un nom à ton groupe. Tu ajouteras ensuite les joueurs.</p><label for="new-table-name" class="tables-eyebrow">Nom de la table</label><input id="new-table-name" class="field-input" style="width:100%;margin:12px 0" maxlength="40" placeholder="Ex. Les pirates du dimanche" autocomplete="off"><button class="btn btn-primary btn-full" data-action="save-table">Créer la table</button></div></main>`;
+        return tableLayout({
+          title:'Nouvelle table',
+          subtitle:'Donne un nom à ton groupe. Tu ajouteras ensuite les joueurs.',
+          content:`<div class="table-form">
+            <label for="new-table-name" class="tables-eyebrow">Nom de la table</label>
+            <input id="new-table-name" class="field-input" maxlength="40" placeholder="Ex. Les pirates du dimanche" autocomplete="off">
+            <button class="btn btn-primary btn-full" data-action="save-table">Créer la table</button>
+          </div>`
+        });
       }
       if(!table){screen='tables';return tablePages();}
       if(screen==='table'){
@@ -876,9 +915,10 @@ body{background:#0c3440;color:#183f45}
         const pages=Math.ceil(history.length/HISTORY_PAGE_SIZE);
         historyPage=Math.max(0,Math.min(historyPage,pages-1));
         const start=historyPage*HISTORY_PAGE_SIZE;
-        return `${topbar()}<main class="view tables-view table-green"><div class="tables-scroll">${back}
-          <div class="field-row table-member"><h1 class="tables-title table-name">${h(table.name)}</h1>${editNameButton(table)}</div>
-          <p class="tables-intro">${plural(table.players.length,'joueur','joueurs')} · ${plural(history.length,'partie terminée','parties terminées')}</p>
+        return tableLayout({
+          title:table.name,edit:editNameButton(table),
+          subtitle:`${plural(table.players.length,'joueur','joueurs')} · ${plural(history.length,'partie terminée','parties terminées')}`,
+          content:`
           ${tableMembers(table)}
           ${tableStats(table)}
           <section class="tables-card" id="table-history"><h2>Historique des parties</h2>${history.length?history.slice(start,start+HISTORY_PAGE_SIZE).map(item=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong style="font:800 13px system-ui">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption" style="display:block">${plural(item.roundsCompleted,'manche jouée','manches jouées')} · ${plural(item.players.length,'joueur','joueurs')}</span></span><span>Voir →</span></button>`).join(''):'<p class="tables-caption">Les parties terminées depuis cette table apparaîtront ici.</p>'}
@@ -889,7 +929,9 @@ body{background:#0c3440;color:#183f45}
             </nav>`:''}
           </section>
           <button class="table-delete" data-action="manage-delete">Supprimer la table</button>
-        </div><footer class="footer-dock"><button class="btn btn-primary" data-action="table-select" ${table.players.length<2?'disabled':''}>Nouvelle partie →</button></footer></main>`;
+          `,
+          footer:`<button class="btn btn-primary" data-action="table-select" ${table.players.length<2?'disabled':''}>Nouvelle partie →</button>`
+        });
       }
       if(screen==='player-stats')return playerStatsPage(table);
       if(screen==='table-select'){
