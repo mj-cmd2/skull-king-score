@@ -585,7 +585,7 @@ body{background:#0c3440;color:#183f45}
     }
     function blankGame(names) {
       const players=names.map(name=>({id:id(),name:name.trim()}));
-      return {version:3,players:players.map(p=>({...p,joinedRound:1})),rounds:[newRound(1,players)],currentRound:1,finished:false,allowFailedBonusGlobal:true,showBidAnimations:true,created:Date.now()};
+      return {version:3,players:players.map(p=>({...p,joinedRound:1})),rounds:[newRound(1,players)],currentRound:1,finished:false,allowFailedBonusGlobal:true,showBidAnimations:false,created:Date.now()};
     }
     function activeRound(){return game?.rounds.find(r=>r.number===displayRound);}
     function getCurrent(){return game?.rounds.find(r=>r.number===game.currentRound);}
@@ -816,82 +816,11 @@ body{background:#0c3440;color:#183f45}
       render();
       if(screen==='table'){ $app.querySelector('.management').open=true; $app.querySelector('.tables-scroll').scrollTop=scroll; }
     }
-    function exportTables(){
-      const blob=new Blob([JSON.stringify({format:'skull-king-tables-v1',tables,history:tableHistory})],{type:'application/json'});
-      const link=document.createElement('a');
-      link.href=URL.createObjectURL(blob);
-      link.download='mes-tables-'+new Date().toISOString().slice(0,10)+'.json';
-      link.click();
-      setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-    }
-
-    function validateBackup(data){
-      function check(ok){if(!ok)throw Error('Sauvegarde invalide');}
-      function ids(list){
-        const result=new Set();
-        for(const p of list){
-          check(typeof p.id==='string'&&/^[a-z0-9]{1,32}$/.test(p.id)&&!(p.id in Object.prototype)&&!result.has(p.id));
-          result.add(p.id);
-        }
-        return result;
-      }
-      const named=p=>typeof p.name==='string'&&p.name.trim()&&p.name.length<=100;
-      const int=Number.isSafeInteger;
-      const date=n=>int(n)&&n>=0&&n<=8640000000000000;
-      check(data.format==='skull-king-tables-v1'&&Array.isArray(data.tables)&&Array.isArray(data.history));
-      ids(data.tables);ids(data.history);
-      const members=new Map();
-      for(const t of data.tables){
-        check(named(t)&&date(t.created)&&Array.isArray(t.players)&&(t.former===undefined||Array.isArray(t.former)));
-        const people=[...t.players,...(t.former||[])];
-        check(people.every(named));
-        members.set(t.id,ids(people));
-      }
-      for(const item of data.history){
-        check(members.has(item.tableId)&&date(item.finishedAt)&&date(item.created)&&typeof item.allowFailedBonusGlobal==='boolean');
-        check(Array.isArray(item.players)&&item.players.length>=2&&item.players.length<=MAX_PLAYERS);
-        check(Array.isArray(item.rounds)&&item.roundsCompleted===item.rounds.length&&item.rounds.length<=TOTAL_ROUNDS);
-        ids(item.players);
-        for(const [i,p] of item.players.entries()){
-          check(named(p)&&members.get(item.tableId).has(p.id)&&int(p.score)&&int(p.joinedRound)&&p.joinedRound>=1&&p.joinedRound<=item.rounds.length+1);
-          const prev=item.players[i-1];
-          check((!prev||prev.score>=p.score)&&p.rank===(prev?.score===p.score?prev.rank:i+1));
-          let total=0;
-          for(const [j,r] of item.rounds.entries()){
-            check(r.number===j+1&&r.phase==='complete'&&int(r.kraken)&&r.kraken>=0);
-            if(r.number<p.joinedRound)continue;
-            for(const field of ['bids','tricks','bonuses'])check(int(r[field][p.id]));
-            check(r.bids[p.id]>=0&&r.tricks[p.id]>=0);
-            total+=roundScore(r,p.id,item).total;
-          }
-          check(total===p.score);
-        }
-        for(const r of item.rounds)check(item.players.reduce((n,p)=>p.joinedRound<=r.number?n+r.tricks[p.id]:n,r.kraken)===r.number);
-      }
-    }
-
-    async function importTables(file){
-      if(!file)return;
-      let data;
-      try{
-        data=JSON.parse(await file.text());
-        validateBackup(data);
-      }catch(error){return toast('Sauvegarde invalide ou incompatible. Aucun changement.');}
-      if(screen!=='tables')return;
-      const fresh=data.tables.filter(t=>!tableById(t.id));
-      const games=data.history.filter(g=>fresh.some(t=>t.id===g.tableId));
-      if(games.some(g=>tableHistory.some(x=>x.id===g.id)))return toast('Conflit entre deux parties. Import annulé.');
-      if(!fresh.length)return toast('Aucune nouvelle table. Les tables existantes sont conservées.');
-      const skipped=data.tables.length-fresh.length;
-      if(!confirm('Importer '+plural(fresh.length,'table','tables')+' et '+plural(games.length,'partie','parties')+' ?'+(skipped?'\n'+plural(skipped,'table déjà présente, ignorée','tables déjà présentes, ignorées')+'.':'')))return;
-      if(commitData([...tables,...fresh],[...tableHistory,...games])){render();toast('Import terminé.');}
-    }
-
     function tablePages(){
       const table=currentTable();
       const back='<button class="tables-back" data-action="tables">← Mes tables</button>';
       if(screen==='tables'){
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><span class="tables-eyebrow">Jouer ensemble</span><h1 class="tables-title">Mes tables</h1><p class="tables-intro">Retrouve tes groupes de joueurs et les résultats des parties terminées.</p><button class="btn btn-primary btn-full" data-action="new-table">+ Créer une table</button>${tables.length?tables.map(t=>`<section class="tables-card"><button class="tables-action" data-action="open-table" data-table="${h(t.id)}"><span><strong>${h(t.name)}</strong><span style="display:block" class="tables-caption">${plural(t.players.length,'joueur','joueurs')} · ${plural(tableSummary(t.id).length,'partie terminée','parties terminées')}</span></span><span aria-hidden="true">→</span></button></section>`).join(''):'<p class="tables-empty">Aucune table pour le moment. Crée ton premier groupe de joueurs.</p>'}<section class="tables-card"><h2>Sauvegarde</h2><p class="tables-caption">Les tables, joueurs et parties terminées sont enregistrés sur cet appareil. L’import ajoute uniquement les nouvelles tables.</p><button class="btn btn-soft btn-full" data-action="export-tables" ${tables.length?'':'disabled'}>Exporter mes tables</button><button class="btn btn-soft btn-full" style="margin-top:8px" data-action="import-tables">Importer un fichier JSON</button><input type="file" accept=".json,application/json" hidden id="backup-file"></section></div></main>`;
+        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><span class="tables-eyebrow">Jouer ensemble</span><h1 class="tables-title">Mes tables</h1><p class="tables-intro">Retrouve tes groupes de joueurs et les résultats des parties terminées.</p><button class="btn btn-primary btn-full" data-action="new-table">+ Créer une table</button>${tables.length?tables.map(t=>`<section class="tables-card"><button class="tables-action" data-action="open-table" data-table="${h(t.id)}"><span><strong>${h(t.name)}</strong><span style="display:block" class="tables-caption">${plural(t.players.length,'joueur','joueurs')} · ${plural(tableSummary(t.id).length,'partie terminée','parties terminées')}</span></span><span aria-hidden="true">→</span></button></section>`).join(''):'<p class="tables-empty">Aucune table pour le moment. Crée ton premier groupe de joueurs.</p>'}</div></main>`;
       }
       if(screen==='new-table'){
         return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}<h1 class="tables-title">Nouvelle table</h1><p class="tables-intro">Donne un nom à ton groupe. Tu ajouteras ensuite les joueurs.</p><label for="new-table-name" class="tables-eyebrow">Nom de la table</label><input id="new-table-name" class="field-input" style="width:100%;margin:12px 0" maxlength="40" placeholder="Ex. Les pirates du dimanche" autocomplete="off"><button class="btn btn-primary btn-full" data-action="save-table">Créer la table</button></div></main>`;
@@ -1070,7 +999,7 @@ body{background:#0c3440;color:#183f45}
       }
       if(modal.type==='settings'){
         const r=activeRound();
-        return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="sheet-head"><h2>⚙ Paramètres</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div>${game?`<p>Cette règle s'applique à tous les joueurs et à toutes les manches de la partie.</p><label class="settings-global"><span><strong>Compter les bonus même si le pari est raté</strong><small>Si désactivé, les bonus comptent uniquement lorsque le pari est réussi.</small></span><input type="checkbox" data-global-bonus ${game.allowFailedBonusGlobal?'checked':''} aria-label="Compter les bonus même si le pari est raté"></label><label class="settings-global bid-animation-setting"><span><strong>Afficher les animations des paris</strong></span><input type="checkbox" data-bid-animations ${game.showBidAnimations!==false?'checked':''} aria-label="Afficher les animations des paris"></label>`:''}<label class="settings-global pirate-setting"><span><strong>Mode pirate</strong></span><input type="checkbox" data-pirate-mode ${pirateMode?'checked':''} aria-label="Mode pirate"></label><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button>${game?'<button class="settings-finish" data-action="open-finish">Terminer la partie</button>':''}</div></section></div>`;
+        return `<div class="modal-backdrop sheet-wrap"><section class="sheet" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="sheet-head"><h2>⚙ Paramètres</h2><button class="close-x" data-action="close-modal" aria-label="Fermer">×</button></div>${game?`<p>Cette règle s'applique à tous les joueurs et à toutes les manches de la partie.</p><label class="settings-global"><span><strong>Compter les bonus même si le pari est raté</strong><small>Si désactivé, les bonus comptent uniquement lorsque le pari est réussi.</small></span><input type="checkbox" data-global-bonus ${game.allowFailedBonusGlobal?'checked':''} aria-label="Compter les bonus même si le pari est raté"></label><label class="settings-global bid-animation-setting"><span><strong>Afficher les animations des paris</strong></span><input type="checkbox" data-bid-animations ${game.showBidAnimations===true?'checked':''} aria-label="Afficher les animations des paris"></label>`:''}<label class="settings-global pirate-setting"><span><strong>Mode pirate</strong></span><input type="checkbox" data-pirate-mode ${pirateMode?'checked':''} aria-label="Mode pirate"></label><div class="sheet-footer"><button class="btn btn-dark" data-action="close-modal">Valider</button>${game?'<button class="settings-finish" data-action="open-finish">Terminer la partie</button>':''}</div></section></div>`;
       }
       if(modal.type==='harry-list'){
         const r=activeRound();
@@ -1264,8 +1193,6 @@ body{background:#0c3440;color:#183f45}
       const a=button.dataset.action,pid=button.dataset.player;
 
       if(a.startsWith('manage-'))return manageTable(a,pid,button);
-      if(a==='export-tables')return exportTables();
-      if(a==='import-tables')return $app.querySelector('#backup-file').click();
       if(a==='tables'){activeTableId=null;screen='tables';modal=null;render(true);return;}
       if(a==='table-stats'){
         if(!currentTable())return;
@@ -1356,7 +1283,7 @@ body{background:#0c3440;color:#183f45}
         r.phase='play';r.originalBids={...r.bids};
         if(wasFirstValidation)for(const p of game.players)r.harryDelta[p.id]=0;
         reviewingBids=false;save();render(true);
-        if(wasFirstValidation&&game.showBidAnimations!==false){
+        if(wasFirstValidation&&game.showBidAnimations===true){
           const bids=eligiblePlayers(r).reduce((sum,p)=>sum+(r.bids[p.id]||0),0);
           showBidFeedback(bids,r.number);
         }
@@ -1468,12 +1395,6 @@ body{background:#0c3440;color:#183f45}
     });
     $app.addEventListener('dragend',()=>{movingCrewId=null;});
     document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&modal){modal=null;render();}});
-    $app.addEventListener('change',e=>{
-      if(e.target.id!=='backup-file')return;
-      const file=e.target.files[0];
-      e.target.value='';
-      importTables(file);
-    });
     tables=loadCollection(TABLES_KEY);
     tableHistory=loadCollection(HISTORY_KEY);
     game=load();
