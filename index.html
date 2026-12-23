@@ -102,7 +102,19 @@ button,input{font:inherit}button,input{touch-action:manipulation}button{cursor:p
 .initial-caption{display:block;font-size:var(--text-micro);color:#68767e;font-weight:500}
 .block{display:block}
 .tables-action .history-date{font:var(--weight-strong) var(--text-label) system-ui}
-.round-summary{cursor:pointer;font-weight:var(--weight-strong)}
+.round-summary{
+  cursor:pointer;color:var(--navy);font:var(--weight-strong) var(--text-section)/1.3 var(--font-display);
+  padding:10px 0;min-height:var(--touch);
+}
+.round-summary::marker{color:var(--teal)}
+.tables-card.round-card{padding-block:0}
+.round-card[open]{padding-bottom:var(--space-md)}
+.round-card[open] .round-summary{border-bottom:1px solid var(--line)}
+.round-card small,.tables-row .joined-caption{font-size:var(--text-caption);color:var(--muted);line-height:1.5}
+.round-card .round-points{flex:none;font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
+.round-points small{font-weight:normal}
+.tables-choose span,.tables-row>span:first-child{min-width:0;overflow-wrap:anywhere}
+.tables-choose:has(input:focus-visible){outline:2px solid var(--action);outline-offset:2px}
 .round-points{text-align:right}
 .final-legend{display:flex;justify-content:space-between}
 .toast [role="status"]{margin:0}
@@ -632,7 +644,7 @@ body{background:#0c3440;color:#183f45}
 /* Tables et historique */
 .tables-view{background:var(--paper);color:var(--ink);display:flex;flex-direction:column;min-height:0}
 .tables-scroll{min-height:0;flex:1;overflow-y:auto;padding:17px 15px 26px;overscroll-behavior:contain}
-.tables-title{font:var(--weight-strong) 27px/1.12 var(--font-display);color:var(--navy);margin:4px 0 7px}
+
 .tables-intro{font-size:var(--text-secondary);line-height:1.55;color:var(--muted);margin:0 0 18px}
 .tables-eyebrow{font-size:var(--text-caption);text-transform:uppercase;letter-spacing:1px;color:var(--teal);font-weight:850}
 
@@ -912,14 +924,18 @@ body{background:#0c3440;color:#183f45}
       if(!player){screen='table';return tablePages();}
       const stats=player.stats;
       const stat=(label,value)=>`<div class="tables-stat-tile"><strong>${value}</strong><span>${label}</span></div>`;
-      return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="table-stats">← Statistiques de la table</button><span class="tables-eyebrow">Statistiques du joueur</span><h1 class="tables-title">${h(player.name)}</h1>${player.archived?'<p class="tables-caption">Ancien joueur</p>':''}<section class="tables-stat-grid">
+      return tableLayout({
+        title:player.name,back:'table-stats',
+        subtitle:player.archived?'Statistiques du joueur · Ancien joueur':'Statistiques du joueur',
+        content:`<section class="tables-stat-grid">
         ${stat('Parties jouées',stats.played)}
         ${stat('Parties gagnées',stats.wins)}
         ${stat('Taux de victoire',formatPercent(stats.winRate))}
         ${stat('Taux de top 3',formatPercent(stats.top3Rate))}
         ${stat('Score moyen final',formatScore(stats.average))}
         ${stat('Score record',formatScore(stats.record))}
-      </section><section class="tables-card"><h2>Paris réussis</h2><div class="tables-stat-big">${formatPercent(stats.bidRate)}</div><p class="tables-caption">${stats.bidsPlayed?plural(stats.bidsWon,'pari réussi','paris réussis')+' sur '+plural(stats.bidsPlayed,'manche jouée','manches jouées'):'Aucune manche terminée jouée.'}</p></section><section class="tables-card"><h2>Historique des parties</h2>${stats.games.length?stats.games.map(({item,participant})=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong class="history-date">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption block">${participant.rank===1?'1er':participant.rank+'e'} sur ${item.players.length} · ${plural(item.roundsCompleted,'manche validée','manches validées')}</span></span><span class="tables-score">${formatScore(participant.score)} →</span></button>`).join(''):'<p class="tables-caption">Ce joueur n’a pas encore terminé de partie avec cette table.</p>'}</section></div></main>`;
+      </section><section class="tables-card"><h2>Paris réussis</h2><div class="tables-stat-big">${formatPercent(stats.bidRate)}</div><p class="tables-caption">${stats.bidsPlayed?plural(stats.bidsWon,'pari réussi','paris réussis')+' sur '+plural(stats.bidsPlayed,'manche jouée','manches jouées'):'Aucune manche terminée jouée.'}</p></section><section class="tables-card"><h2>Historique des parties</h2>${stats.games.length?stats.games.map(({item,participant})=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong class="history-date">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption block">${participant.rank===1?'1er':participant.rank+'e'} sur ${item.players.length} · ${plural(item.roundsCompleted,'manche validée','manches validées')}</span></span><span class="tables-score">${formatScore(participant.score)} →</span></button>`).join(''):'<p class="tables-caption">Ce joueur n’a pas encore terminé de partie avec cette table.</p>'}</section>`
+      });
     }
 
     function createTableGame(){
@@ -943,7 +959,7 @@ body{background:#0c3440;color:#183f45}
     }
     function archivedRounds(item){
       const totals=new Map();
-      return item.rounds.map(r=>`<details class="tables-card">
+      return item.rounds.map(r=>`<details class="tables-card round-card">
         <summary class="round-summary">Manche ${r.number}</summary>
         ${item.players.filter(p=>p.joinedRound<=r.number).map(p=>{
           const score=roundScore(r,p.id,item);
@@ -1044,7 +1060,11 @@ body{background:#0c3440;color:#183f45}
     }
     // One layout keeps navigation aligned regardless of title length or content.
     function tableLayout({title,back='tables',subtitle='',edit='',content,footer=''}){
-      const destination=back==='home'?'à l’accueil':'à mes tables';
+      const destination={
+        home:'à l’accueil',tables:'à mes tables','table-back':'à la table',
+        'table-stats':'aux statistiques de la table',
+        'history-back':historyReturnScreen==='player-stats'?'à la fiche joueur':'à l’historique de la table'
+      }[back];
       return `${topbar()}<main class="view tables-view table-green">
         <div class="tables-scroll">
           <header class="table-header">
@@ -1106,12 +1126,36 @@ body{background:#0c3440;color:#183f45}
       if(screen==='player-stats')return playerStatsPage(table);
       if(screen==='table-select'){
         const selected=table.players.filter(p=>chosenTablePlayers.includes(p.id));
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="open-table" data-table="${h(table.id)}">← ${h(table.name)}</button><span class="tables-eyebrow">Nouvelle partie</span><h1 class="tables-title">Choisir les joueurs</h1><p class="tables-intro">Sélectionne de 2 à 12 participants. La sélection reste la même pour toutes les manches.</p>${table.players.map(p=>`<label class="tables-choose"><input type="checkbox" data-table-player="${h(p.id)}" ${chosenTablePlayers.includes(p.id)?'checked':''} ${!chosenTablePlayers.includes(p.id)&&selected.length>=MAX_PLAYERS?'disabled':''}><span>${h(p.name)}</span></label>`).join('')}<div class="tables-card"><label class="tables-eyebrow" for="table-starter">Qui commence la première manche ?</label><select class="field-input starter-field" id="table-starter" data-table-starter>${selected.map(p=>`<option value="${h(p.id)}" ${tableStarterId===p.id?'selected':''}>${h(p.name)}</option>`).join('')}</select></div><button class="btn btn-primary btn-full" data-action="table-start" ${selected.length<2?'disabled':''}>Commencer la partie (${selected.length}) →</button></div></main>`;
+        return tableLayout({
+          title:'Choisir les joueurs',back:'table-back',
+          subtitle:'Sélectionne de 2 à 12 participants. La sélection reste la même pour toutes les manches.',
+          content:`${table.players.map(p=>`<label class="tables-choose">
+            <input type="checkbox" data-table-player="${h(p.id)}" ${chosenTablePlayers.includes(p.id)?'checked':''} ${!chosenTablePlayers.includes(p.id)&&selected.length>=MAX_PLAYERS?'disabled':''}>
+            <span>${h(p.name)}</span>
+          </label>`).join('')}
+          <div class="tables-card">
+            <label class="tables-eyebrow" for="table-starter">Qui commence la première manche ?</label>
+            <select class="field-input starter-field" id="table-starter" data-table-starter>
+              ${selected.map(p=>`<option value="${h(p.id)}" ${tableStarterId===p.id?'selected':''}>${h(p.name)}</option>`).join('')}
+            </select>
+          </div>`,
+          footer:`<button class="btn btn-primary" data-action="table-start" ${selected.length<2?'disabled':''}>Commencer la partie (${selected.length}) →</button>`
+        });
       }
       if(screen==='history-detail'){
         const item=tableHistory.find(x=>x.id===activeHistoryId&&x.tableId===table.id);
         if(!item){screen='table';return tablePages();}
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="history-back" data-table="${h(table.id)}">← ${historyReturnScreen==='player-stats'?'Fiche joueur':h(table.name)}</button><span class="tables-eyebrow">Partie terminée</span><h1 class="tables-title">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</h1><p class="tables-intro">${plural(item.roundsCompleted,'manche validée','manches validées')} · ${plural(item.players.length,'joueur','joueurs')}</p><section class="tables-card"><h2>Classement final</h2>${item.players.map((p,i)=>`<div class="tables-row"><span><strong>${p.rank}. ${h(p.name)}</strong>${p.joinedRound>1?`<small class="joined-caption">Arrivé à la manche ${p.joinedRound}</small>`:''}</span><span class="tables-score">${fmt(p.score)} pts</span></div>`).join('')}</section>${archivedRounds(item)}</div></main>`;
+        return tableLayout({
+          title:new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}),
+          back:'history-back',
+          subtitle:`${plural(item.roundsCompleted,'manche validée','manches validées')} · ${plural(item.players.length,'joueur','joueurs')}`,
+          content:`<section class="tables-card"><h2>Classement final</h2>
+            ${item.players.map(p=>`<div class="tables-row">
+              <span><strong>${p.rank}. ${h(p.name)}</strong>${p.joinedRound>1?`<small class="joined-caption">Arrivé à la manche ${p.joinedRound}</small>`:''}</span>
+              <span class="tables-score">${fmt(p.score)} pts</span>
+            </div>`).join('')}
+          </section>${archivedRounds(item)}`
+        });
       }
       return '';
     }
@@ -1531,6 +1575,7 @@ body{background:#0c3440;color:#183f45}
       if(a==='cancel-name'){render();return;}
       if(a.startsWith('manage-'))return manageTable(a,pid,button);
       if(a==='tables'){activeTableId=null;screen='tables';modal=null;render(true);return;}
+      if(a==='table-back'){screen='table';render(true);return;}
       if(a==='table-stats'){
         if(!currentTable())return;
         screen='table';render(true);
