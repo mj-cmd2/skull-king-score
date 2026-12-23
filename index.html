@@ -460,7 +460,7 @@ body{background:#0c3440;color:#183f45}
 .tables-row{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:11px 0;border-bottom:1px solid var(--line);color:var(--navy);font-size:13px}
 .tables-row:last-child{border-bottom:0}
 .tables-inline{display:flex;gap:8px;margin:10px 0}
-.tables-inline .field-input{flex:1;min-width:0}.toast:not(.round-feedback){white-space:normal}.management summary{cursor:pointer}
+.tables-inline .field-input{flex:1;min-width:0}.toast:not(.round-feedback){white-space:normal}
 .tables-inline .btn{flex-shrink:0}
 .tables-back{background:none;border:0;padding:0 0 14px;color:var(--teal);font-weight:850;text-align:left}
 .tables-choose{display:flex;align-items:center;gap:10px;width:100%;padding:12px 10px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--white);color:var(--navy);font-weight:750}
@@ -480,7 +480,20 @@ body{background:#0c3440;color:#183f45}
 
 
 /* Statistiques et classements P1 */
-.tables-stat-highlight{text-align:center;padding:17px}
+
+.table-list .setup-head{padding-inline:0}
+.table-list .field-input{background:white;border:1px solid var(--line);height:auto;min-height:54px;padding:8px 11px}
+.table-list .tables-caption{display:block;margin:2px 0 0}
+.table-list .tables-action strong{font:700 16px system-ui}
+.table-list .tables-action span,.table-name{min-width:0;overflow-wrap:anywhere}
+.table-name{flex:1}
+.table-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border:0;border-radius:9px;color:var(--navy);background:transparent}
+.table-icon:active{background:var(--paper)}
+.table-icon[data-action="manage-archive"],.table-delete{color:var(--red)}
+.table-delete{background:transparent;border:0;font-size:13px;font-weight:700;min-height:44px;width:100%;margin-bottom:5px}
+.table-member{padding:3px 0;gap:4px}
+.table-member .field-input{width:0}
+
 .tables-stat-big{font:800 34px/1.2 Georgia,serif;color:var(--navy);margin:7px 0}
 .tables-stat-toggle{display:flex;gap:6px;margin:12px 0;background:#f0ebdf;border-radius:9px;padding:4px}
 .tables-stat-toggle button{flex:1;min-width:0;border:0;border-radius:7px;background:transparent;color:var(--navy);padding:10px 5px;font-weight:800;font-size:11px}
@@ -682,18 +695,18 @@ body{background:#0c3440;color:#183f45}
     }
     function formatPercent(value){return value===null?'—':Math.round(value).toLocaleString('fr-FR')+' %';}
     function formatScore(value){return value===null?'—':(Math.round(value*10)/10).toLocaleString('fr-FR',{maximumFractionDigits:1})+' pts';}
-    function tableStatsPage(table){
-      const ranking=tableRanking(table),history=tableSummary(table.id),metric=tableRankingMode==='wins'?'wins':'points';
+    function tableStats(table){
+      const ranking=tableRanking(table),metric=tableRankingMode==='wins'?'wins':'points';
       let previousValue=null,previousRank=0;
-      return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="open-table" data-table="${h(table.id)}">← ${h(table.name)}</button><span class="tables-eyebrow">Statistiques</span><h1 class="tables-title">${h(table.name)}</h1><section class="tables-card tables-stat-highlight"><span class="tables-eyebrow">Parties terminées</span><div class="tables-stat-big">${history.length}</div></section><section class="tables-card"><h2>Classement historique</h2><div class="tables-stat-toggle" role="group" aria-label="Classement par"><button data-action="stats-sort" data-sort="points" class="${metric==='points'?'selected':''}" aria-pressed="${metric==='points'}">Total des points</button><button data-action="stats-sort" data-sort="wins" class="${metric==='wins'?'selected':''}" aria-pressed="${metric==='wins'}">Parties gagnées</button></div>${ranking.length?ranking.map((player,index)=>{
+      return `<section class="tables-card" id="table-ranking"><h2>Statistiques</h2><div class="tables-stat-toggle" role="group" aria-label="Classement par"><button data-action="stats-sort" data-sort="points" class="${metric==='points'?'selected':''}" aria-pressed="${metric==='points'}">Total des points</button><button data-action="stats-sort" data-sort="wins" class="${metric==='wins'?'selected':''}" aria-pressed="${metric==='wins'}">Parties gagnées</button></div>${ranking.length?ranking.map((player,index)=>{
           const value=player.stats[metric],rank=index>0&&value===previousValue?previousRank:index+1;
           previousValue=value;previousRank=rank;
           return `<button class="tables-action tables-row" data-action="stats-player" data-player="${h(player.id)}"><span class="tables-stat-member"><span class="tables-stat-position">${rank}.</span><span><strong>${h(player.name)}</strong>${player.archived?'<small class="tables-stat-archived">Ancien joueur</small>':''}</span></span><span class="tables-score">${metric==='points'?formatScore(value):plural(value,'victoire','victoires')} →</span></button>`;
-        }).join(''):'<p class="tables-caption">Ajoute des joueurs à la table pour afficher le classement.</p>'}</section><p class="tables-caption">Les points sont la somme des scores finaux des parties terminées. Les victoires correspondent aux premières places, même ex æquo.</p></div></main>`;
+        }).join(''):'<p class="tables-caption">Ajoute des joueurs à la table pour afficher le classement.</p>'}<p class="tables-caption">Les points sont la somme des scores finaux des parties terminées. Les victoires correspondent aux premières places, même ex æquo.</p></section>`;
     }
     function playerStatsPage(table){
       const ranking=tableRanking(table),player=ranking.find(p=>p.id===activeStatsPlayerId);
-      if(!player){screen='table-stats';return tableStatsPage(table);}
+      if(!player){screen='table';return tablePages();}
       const stats=player.stats;
       const stat=(label,value)=>`<div class="tables-stat-tile"><strong>${value}</strong><span>${label}</span></div>`;
       return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><button class="tables-back" data-action="table-stats">← Statistiques de la table</button><span class="tables-eyebrow">Statistiques du joueur</span><h1 class="tables-title">${h(player.name)}</h1>${player.archived?'<p class="tables-caption">Ancien joueur</p>':''}<section class="tables-stat-grid">
@@ -742,16 +755,26 @@ body{background:#0c3440;color:#183f45}
       </details>`).join('');
     }
 
-    function management(table){
-      return `<section class="tables-card"><h2>Gérer la table</h2>
-        <div class="tables-inline"><input class="field-input" aria-label="Nom de la table" maxlength="40" value="${h(table.name)}"><button class="btn btn-dark" data-action="manage-rename">Renommer</button></div>
-        ${table.players.map((p,i)=>`<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:10px">
-          <div class="tables-inline"><input class="field-input" aria-label="Nom du joueur ${i+1}" maxlength="26" value="${h(p.name)}"><button class="btn btn-dark" data-action="manage-rename" data-player="${p.id}">Renommer</button></div>
-          <div class="tables-inline">
-          ${['Monter','Descendre'].map((label,j)=>`<button class="btn btn-soft" aria-label="${label} ${h(p.name)}" data-action="manage-${j?'down':'up'}" data-player="${p.id}" ${i===(j?table.players.length-1:0)?'disabled':''}>${j?'↓':'↑'}</button>`).join('')}
-          <button class="btn btn-soft" data-action="manage-archive" data-player="${p.id}">Archiver</button></div></div>`).join('')}
-        ${(table.former||[]).map(p=>`<div class="tables-row"><span>${h(p.name)}<small style="display:block">Ancien joueur</small></span><button class="btn btn-soft" data-action="manage-restore" data-player="${p.id}">Réintégrer</button></div>`).join('')}
-        <button class="btn btn-soft btn-full" style="margin-top:16px;color:#982d21" data-action="manage-delete">Supprimer la table</button>
+    function tableIcon(action,label,path,pid){
+      return `<button class="table-icon" data-action="${action}" ${pid?'data-player="'+h(pid)+'"':''} aria-label="${h(label)}">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>
+      </button>`;
+    }
+    function editNameButton(item,pid){
+      return tableIcon('edit-name','Renommer '+item.name,'M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1z M14 6l4 4',pid);
+    }
+    function tableMembers(table){
+      return `<section class="tables-card"><h2>Joueurs de la table</h2>
+        ${table.players.map(p=>`<div class="tables-row table-member">
+          <span class="table-name">${h(p.name)}</span>
+          ${editNameButton(p,p.id)}
+          ${tableIcon('manage-archive','Archiver '+p.name,'M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7',p.id)}
+        </div>`).join('')}
+        ${table.players.length<2?'<p class="tables-caption">Il faut au moins deux joueurs pour commencer une partie.</p>':''}
+        <div class="tables-inline"><input class="field-input" data-table-new-player maxlength="26" placeholder="Nom du pirate" aria-label="Nouveau joueur de la table"><button class="btn btn-dark" data-action="table-add-player">Ajouter</button></div>
+        ${table.former?.length?`<details><summary class="tables-caption">Anciens joueurs (${table.former.length})</summary>
+          ${table.former.map(p=>`<div class="tables-row"><span class="table-name">${h(p.name)}</span><button class="btn btn-soft" data-action="manage-restore" data-player="${h(p.id)}">Réintégrer</button></div>`).join('')}
+        </details>`:''}
       </section>`;
     }
 
@@ -806,21 +829,24 @@ body{background:#0c3440;color:#183f45}
           const index=t.former.findIndex(p=>p.id===pid);
           if(duplicate(t.former[index].name))return toast('Renomme d’abord le joueur actif qui porte ce nom.');
           t.players.push(...t.former.splice(index,1));
-        }else{
-          const j=i+(action==='manage-up'?-1:1);
-          [t.players[i],t.players[j]]=[t.players[j],t.players[i]];
-        }
+        }else return;
         if(!commitData(next,tableHistory,updated))return;
       }
-      const scroll=$app.querySelector('.tables-scroll').scrollTop;
       render();
-      if(screen==='table'){ $app.querySelector('.management').open=true; $app.querySelector('.tables-scroll').scrollTop=scroll; }
     }
     function tablePages(){
       const table=currentTable();
       const back='<button class="tables-back" data-action="tables">← Mes tables</button>';
       if(screen==='tables'){
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll"><span class="tables-eyebrow">Jouer ensemble</span><h1 class="tables-title">Mes tables</h1><p class="tables-intro">Retrouve tes groupes de joueurs et les résultats des parties terminées.</p><button class="btn btn-primary btn-full" data-action="new-table">+ Créer une table</button>${tables.length?tables.map(t=>`<section class="tables-card"><button class="tables-action" data-action="open-table" data-table="${h(t.id)}"><span><strong>${h(t.name)}</strong><span style="display:block" class="tables-caption">${plural(t.players.length,'joueur','joueurs')} · ${plural(tableSummary(t.id).length,'partie terminée','parties terminées')}</span></span><span aria-hidden="true">→</span></button></section>`).join(''):'<p class="tables-empty">Aucune table pour le moment. Crée ton premier groupe de joueurs.</p>'}</div></main>`;
+        return `${topbar()}<main class="view tables-view"><div class="setup-scroll table-list">
+          <div class="setup-head"><button class="tables-back" data-action="home">← Retour</button><h1>Mes tables</h1></div>
+          ${tables.map((t,i)=>`<div class="field-row"><span class="field-index">${i+1}.</span>
+            <button class="field-input tables-action" data-action="open-table" data-table="${h(t.id)}">
+              <span><strong>${h(t.name)}</strong><span class="tables-caption">${plural(t.players.length,'joueur','joueurs')} · ${plural(tableSummary(t.id).length,'partie terminée','parties terminées')}</span></span>
+              <span aria-hidden="true">→</span>
+            </button></div>`).join('')}
+          <button class="btn btn-soft add-player" data-action="new-table">+ Créer une table</button>
+        </div></main>`;
       }
       if(screen==='new-table'){
         return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}<h1 class="tables-title">Nouvelle table</h1><p class="tables-intro">Donne un nom à ton groupe. Tu ajouteras ensuite les joueurs.</p><label for="new-table-name" class="tables-eyebrow">Nom de la table</label><input id="new-table-name" class="field-input" style="width:100%;margin:12px 0" maxlength="40" placeholder="Ex. Les pirates du dimanche" autocomplete="off"><button class="btn btn-primary btn-full" data-action="save-table">Créer la table</button></div></main>`;
@@ -828,9 +854,15 @@ body{background:#0c3440;color:#183f45}
       if(!table){screen='tables';return tablePages();}
       if(screen==='table'){
         const history=tableSummary(table.id);
-        return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}<span class="tables-eyebrow">Ta table</span><h1 class="tables-title">${h(table.name)}</h1><p class="tables-intro">${plural(table.players.length,'joueur enregistré','joueurs enregistrés')} · ${plural(history.length,'partie terminée','parties terminées')}</p><button class="btn btn-primary btn-full" data-action="table-select" ${table.players.length<2?'disabled':''}>Nouvelle partie →</button><button class="btn btn-soft btn-full" style="margin-top:9px" data-action="table-stats">Statistiques et classements →</button><section class="tables-card"><h2>Joueurs de la table</h2>${table.players.length?table.players.map((p,i)=>`<div class="tables-row"><span>${i+1}. ${h(p.name)}</span></div>`).join(''):'<p class="tables-caption">Ajoute au moins deux joueurs pour commencer une partie.</p>'}<div class="tables-inline"><input class="field-input" data-table-new-player maxlength="26" placeholder="Nom du pirate" aria-label="Nouveau joueur de la table"><button class="btn btn-dark" data-action="table-add-player">Ajouter</button></div></section><details class="management"><summary class="btn btn-soft btn-full">Gérer la table et les joueurs</summary>${management(table)}</details><section class="tables-card"><h2>Historique des parties</h2>${history.length?history.map(item=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong style="font:800 13px system-ui">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption" style="display:block">${plural(item.roundsCompleted,'manche jouée','manches jouées')} · ${plural(item.players.length,'joueur','joueurs')}</span></span><span>Voir →</span></button>`).join(''):'<p class="tables-caption">Les parties terminées depuis cette table apparaîtront ici.</p>'}</section></div></main>`;
+        return `${topbar()}<main class="view tables-view"><div class="tables-scroll">${back}
+          <div class="field-row table-member"><h1 class="tables-title table-name">${h(table.name)}</h1>${editNameButton(table)}</div>
+          <p class="tables-intro">${plural(table.players.length,'joueur','joueurs')} · ${plural(history.length,'partie terminée','parties terminées')}</p>
+          ${tableMembers(table)}
+          ${tableStats(table)}
+          <button class="table-delete" data-action="manage-delete">Supprimer la table</button>
+          <section class="tables-card"><h2>Historique des parties</h2>${history.length?history.map(item=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong style="font:800 13px system-ui">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption" style="display:block">${plural(item.roundsCompleted,'manche jouée','manches jouées')} · ${plural(item.players.length,'joueur','joueurs')}</span></span><span>Voir →</span></button>`).join(''):'<p class="tables-caption">Les parties terminées depuis cette table apparaîtront ici.</p>'}</section>
+        </div><footer class="footer-dock"><button class="btn btn-primary" data-action="table-select" ${table.players.length<2?'disabled':''}>Nouvelle partie →</button></footer></main>`;
       }
-      if(screen==='table-stats')return tableStatsPage(table);
       if(screen==='player-stats')return playerStatsPage(table);
       if(screen==='table-select'){
         const selected=table.players.filter(p=>chosenTablePlayers.includes(p.id));
@@ -1020,11 +1052,11 @@ body{background:#0c3440;color:#183f45}
     function rulesHTML(){return `<div class="rules-list"><h3>Rappel · Captures spéciales</h3><ul><li>Sirène capturée par un pirate : <b>+20 pts</b></li><li>Pirate capturé par Skull King : <b>+30 pts</b></li><li>Skull King capturé par une sirène : <b>+40 pts</b></li></ul></div>`;}
 
     function render(scrollTop=false){
-      const previousScroll=$app.querySelector('.player-scroll,.setup-scroll,.final-list')?.scrollTop||0;
+      const previousScroll=$app.querySelector('.player-scroll,.setup-scroll,.final-list,.tables-scroll')?.scrollTop||0;
       const previousModalScroll=$app.querySelector('.sheet')?.scrollTop||0;
-      $app.innerHTML=['tables','new-table','table','table-select','history-detail','table-stats','player-stats'].includes(screen)?tablePages():screen==='home'?home():screen==='setup'?setup():screen==='final'?finalPage():gamePage();
+      $app.innerHTML=['tables','new-table','table','table-select','history-detail','player-stats'].includes(screen)?tablePages():screen==='home'?home():screen==='setup'?setup():screen==='final'?finalPage():gamePage();
       if(modal){$app.insertAdjacentHTML('beforeend',modalHTML());const sheet=$app.querySelector('.sheet');if(sheet)sheet.scrollTop=previousModalScroll;}
-      if(!scrollTop){const el=$app.querySelector('.player-scroll,.setup-scroll,.final-list');if(el)el.scrollTop=previousScroll;}
+      if(!scrollTop){const el=$app.querySelector('.player-scroll,.setup-scroll,.final-list,.tables-scroll');if(el)el.scrollTop=previousScroll;}
     }
 
     // Only mutate the changed value/buttons: keep other cards, scroll and modal DOM intact.
@@ -1192,11 +1224,30 @@ body{background:#0c3440;color:#183f45}
       const button=e.target.closest('[data-action]');if(!button||button.disabled)return;
       const a=button.dataset.action,pid=button.dataset.player;
 
+      if(a==='edit-name'){
+        const previous=$app.querySelector(".table-member input");
+        if(previous)previous.parentElement.innerHTML=previous.parentElement.originalMarkup;
+        const t=currentTable(),item=pid?t.players.find(p=>p.id===pid):t;
+        const row=button.parentElement;
+        row.originalMarkup=row.innerHTML;
+        row.innerHTML=`<input class="field-input" aria-label="${pid?'Nom du joueur':'Nom de la table'}" maxlength="${pid?26:40}" value="${h(item.name)}">
+          ${tableIcon('manage-rename','Valider','M4 12l5 5L20 6',pid)}
+          ${tableIcon('cancel-name','Annuler','M6 6l12 12M6 18 18 6')}`;
+        const input=row.querySelector('input');
+        input.focus();input.select();
+        input.onkeydown=event=>{
+          if(event.key==='Enter')input.nextElementSibling.click();
+          if(event.key==='Escape')render();
+        };
+        return;
+      }
+      if(a==='cancel-name'){render();return;}
       if(a.startsWith('manage-'))return manageTable(a,pid,button);
       if(a==='tables'){activeTableId=null;screen='tables';modal=null;render(true);return;}
       if(a==='table-stats'){
         if(!currentTable())return;
-        screen='table-stats';render(true);return;
+        screen='table';render(true);
+        $app.querySelector('#table-ranking').scrollIntoView({block:'start'});return;
       }
       if(a==='stats-sort'){
         if(!currentTable()||!['points','wins'].includes(button.dataset.sort))return;
