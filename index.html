@@ -1128,7 +1128,6 @@ body{background:#0c3440;color:#183f45}
         const selected=table.players.filter(p=>chosenTablePlayers.includes(p.id));
         return tableLayout({
           title:'Choisir les joueurs',back:'table-back',
-          subtitle:'Sélectionne de 2 à 12 participants. La sélection reste la même pour toutes les manches.',
           content:`${table.players.map(p=>`<label class="tables-choose">
             <input type="checkbox" data-table-player="${h(p.id)}" ${chosenTablePlayers.includes(p.id)?'checked':''} ${!chosenTablePlayers.includes(p.id)&&selected.length>=MAX_PLAYERS?'disabled':''}>
             <span>${h(p.name)}</span>
@@ -1139,7 +1138,7 @@ body{background:#0c3440;color:#183f45}
               ${selected.map(p=>`<option value="${h(p.id)}" ${tableStarterId===p.id?'selected':''}>${h(p.name)}</option>`).join('')}
             </select>
           </div>`,
-          footer:`<button class="btn btn-primary" data-action="table-start" ${selected.length<2?'disabled':''}>Commencer la partie (${selected.length}) →</button>`
+          footer:`<button class="btn btn-primary" data-action="table-start" ${selected.length<2?'disabled':''}>Commencer la partie →</button>`
         });
       }
       if(screen==='history-detail'){
@@ -1213,8 +1212,6 @@ body{background:#0c3440;color:#183f45}
       const list=$app.querySelector('.crew-list');
       if(!list)return;
       list.innerHTML=game.players.map(crewRow).join('');
-      const count=$app.querySelector('[data-crew-count]');
-      if(count)count.textContent=game.players.length+'/'+MAX_PLAYERS;
       const add=$app.querySelector('[data-action="crew-add"]');
       if(add)add.disabled=game.players.length>=MAX_PLAYERS;
       const memberSelect=$app.querySelector('[data-crew-table-player]');
@@ -1333,7 +1330,7 @@ body{background:#0c3440;color:#183f45}
       }
       if(modal.type==='score-details')return finalScoreDetails();
       if(modal.type==='crew')return bottomSheet({title:'Gérer les joueurs',variant:'crew-sheet',
-          content:`<div class="crew-list">${game.players.map(crewRow).join('')}</div>${game.tableId&&tableById(game.tableId)?`<div class="crew-table-join"><label for="crew-table-join">Ajouter un joueur de la table</label>${availableTablePlayers().length?`<select id="crew-table-join" data-crew-table-player aria-label="Joueur de la table qui rejoint la partie">${availableTablePlayers().map(p=>`<option value="${h(p.id)}">${h(p.name)}</option>`).join('')}</select><button class="btn btn-soft" data-action="crew-join-table" ${game.players.length>=MAX_PLAYERS?'disabled':''}>Ajouter à la partie</button>`:'<p class="crew-info">Tous les joueurs de cette table participent déjà.</p>'}<label class="crew-new-label" for="crew-new-name">Ou ajouter un nouveau pirate</label></div>`:''}<div class="crew-add"><input id="crew-new-name" data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" aria-label="Ajouter un nouveau pirate" title="Ajouter un nouveau pirate" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+</button></div><p class="crew-info">${game.tableId?'Le nouveau pirate est aussi ajouté à la table. ':''}Nouveau joueur : entre avec 0 points. <span data-crew-count>${game.players.length}/${MAX_PLAYERS}</span></p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence le tour</span></p>`
+          content:`<div class="crew-list">${game.players.map(crewRow).join('')}</div>${game.tableId&&tableById(game.tableId)?`<div class="crew-table-join"><label for="crew-table-join">Ajouter un joueur de la table</label>${availableTablePlayers().length?`<select id="crew-table-join" data-crew-table-player aria-label="Joueur de la table qui rejoint la partie">${availableTablePlayers().map(p=>`<option value="${h(p.id)}">${h(p.name)}</option>`).join('')}</select><button class="btn btn-soft" data-action="crew-join-table" ${game.players.length>=MAX_PLAYERS?'disabled':''}>Ajouter à la partie</button>`:'<p class="crew-info">Tous les joueurs de cette table participent déjà.</p>'}<label class="crew-new-label" for="crew-new-name">Ou ajouter un nouveau pirate</label></div>`:''}<div class="crew-add"><input id="crew-new-name" data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" aria-label="Ajouter un nouveau pirate" title="Ajouter un nouveau pirate" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+</button></div><p class="crew-info">Le nouveau pirate entre avec 0 points.</p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence le tour</span></p>`
         });
       if(modal.type==='bonus-list'){
         const r=activeRound();
