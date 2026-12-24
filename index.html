@@ -34,7 +34,7 @@
   --text-section:18px; --text-sheet:21px; --text-title:24px;
   --weight-bold:700; --weight-strong:800; --weight-heavy:900;
   /* Dimensions */
-  --app-width:375px; --touch:44px; --gutter:14px;
+  --app-width:430px; --touch:44px; --gutter:14px;
   --space-xs:4px; --space-sm:6px; --space-md:8px; --space-lg:12px; --space-xl:16px;
   --radius-xs:6px; --radius-sm:8px; --radius-md:9px; --radius-button:10px;
   --radius-card:13px; --radius-dialog:18px; --radius-pill:999px;
@@ -171,9 +171,8 @@ button,input{font:inherit}button,input{touch-action:manipulation}button{cursor:p
 .eyebrow{font-size:var(--text-caption);font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .home-panel .eyebrow{color:#e5bd76}
 .stack{display:grid;gap:9px}
-.setup-head{flex-shrink:0;padding:14px 14px 11px}
-.setup-head h1{font:var(--weight-strong) var(--text-title) var(--font-display);margin:6px 0}
-.setup-head p{font-size:var(--text-secondary);color:var(--muted);margin:0}
+.table-header.setup-head h1{margin:6px 0}
+.setup-head .setup-count{font-size:var(--text-secondary);color:var(--on-dark);font-weight:400;margin:0}
 .setup-scroll{flex:1;min-height:0;overflow-y:auto;padding:0 14px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .field-index{width:20px;color:#a08966;text-align:right;font-weight:var(--weight-heavy)}
 .remove-btn{border:1px solid var(--line);background:white;color:var(--red);height:35px;width:34px;border-radius:var(--radius-sm);font-size:19px}
@@ -381,14 +380,14 @@ body{background:#0c3440;color:#183f45}
 .score-grid th,.score-grid td{min-width:62px;width:62px;padding:7px 2px;font-size:var(--text-caption)}
 .score-grid thead th{background:#1d6265;border-bottom:1px solid #ffbe74;color:#fff5db}
 .score-grid thead .totals th{background:#144d58;color:#ffc77a;border-bottom:2px solid #ffbe74}
-.score-grid th.round-col,.score-grid tbody th,.score-grid thead .totals th:first-child{width:38px;min-width:38px;background:#174c58}
+.score-grid th.round-col,.score-grid tbody th,.score-grid thead .totals th:first-child{width:56px;min-width:56px;background:#174c58}
 .score-grid tbody tr.current-round td,.score-grid tbody tr.current-round th{background:#246d70;color:#ffde9b}
 .score-grid tbody td{border-bottom:1px solid #7bb6a51c}
 .score-grid .leader{color:#ffc976}
 .home-panel{background:#174c55;border:1px solid #65a294;padding-top:30px;padding-bottom:30px}
 .eyebrow{color:var(--action)}
 .footer-dock{background:var(--surface-board);border-top:0;padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
-.setup-count{color:var(--action);font-weight:var(--weight-strong)}
+
 
 /* Les listes longues utilisent une densité renforcée, sans aucun scroll dans les commandes. */
 .action-board[data-player-count="7"] .pirate-card,
@@ -507,10 +506,6 @@ body{background:#0c3440;color:#183f45}
 .crew-add{display:flex;gap:9px;margin-top:14px}
 .crew-add input{flex:1;min-width:0;border:1px solid #ded5c5;border-radius:7px;background:white;font-size:var(--text-input);padding:8px;color:#183d42}
 .crew-add button{border:0;border-radius:7px;background:#f9b979;color:#173d43;width:38px;min-width:38px;padding:7px;font-size:var(--text-sheet);font-weight:var(--weight-strong)}
-
-.crew-setup-starter{margin:8px 0 12px;padding:9px;background:#fff8e9;border:1px solid #e7d8b8;border-radius:var(--radius-sm);color:#21434a}
-.crew-setup-starter label{display:block;font-weight:var(--weight-strong);font-size:var(--text-caption);margin-bottom:5px}
-.crew-setup-starter select{width:100%;height:35px;border:1px solid #dfcfb3;border-radius:7px;background:white;color:#21434a;font-size:var(--text-input)}
 
 /* Navigation Paris/Plis, alignée sur les styles existants. */
 .round-tabs{display:flex;justify-content:center;gap:var(--space-sm);margin:1px 0 6px}
@@ -722,7 +717,9 @@ body{background:#0c3440;color:#183f45}
 
 .tables-stat-tile strong{font:var(--weight-strong) 22px/1.1 var(--font-display);color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 
-  </style>
+  .board-actions{gap:8px}
+.board-actions [data-action="save-tricks"]{padding-inline:12px}
+</style>
 </head>
 <body>
   <div id="app" class="shell"></div>
@@ -815,7 +812,10 @@ body{background:#0c3440;color:#183f45}
       const players=names.map(name=>({id:id(),name:name.trim()}));
       return {version:3,players:players.map(p=>({...p,joinedRound:1})),rounds:[newRound(1,players)],currentRound:1,finished:false,allowFailedBonusGlobal:true,showBidAnimations:false,created:Date.now()};
     }
-    function activeRound(){return game?.rounds.find(r=>r.number===displayRound);}
+    let roundDraft=null;
+    function hasCompletedRound(){return game.rounds.some(r=>r.phase==='complete');}
+    function countedTricks(r){return eligiblePlayers(r).reduce((sum,p)=>sum+(r.tricks[p.id]||0),0)+r.kraken;}
+    function activeRound(){return roundDraft||game?.rounds.find(r=>r.number===displayRound);}
     function getCurrent(){return game?.rounds.find(r=>r.number===game.currentRound);}
     function roundScore(r,pid,source=game){
       const joined=source.players.find(p=>p.id===pid)?.joinedRound||1;
@@ -828,7 +828,9 @@ body{background:#0c3440;color:#183f45}
     }
     function leaderboard(){
       if(!game)return[];
-      return game.players.map((p,i)=>({ ...p, order:i, score:game.rounds.filter(r=>r.phase==='complete').reduce((sum,r)=>sum+roundScore(r,p.id).total,0)})).sort((a,b)=>b.score-a.score||a.order-b.order);
+      const ordered=game.players.map((p,i)=>({ ...p, order:i, score:game.rounds.filter(r=>r.phase==='complete').reduce((sum,r)=>sum+roundScore(r,p.id).total,0)})).sort((a,b)=>b.score-a.score||a.order-b.order);
+      ordered.forEach((p,i)=>{p.rank=i&&ordered[i-1].score===p.score?ordered[i-1].rank:i+1;});
+      return ordered;
     }
 
     function loadCollection(key){
@@ -843,10 +845,10 @@ body{background:#0c3440;color:#183f45}
     function currentTable(){return tables.find(t=>t.id===activeTableId)||null;}
     function tableById(tableId){return tables.find(t=>t.id===tableId)||null;}
     function recordFinishedGame(){
-      if(!game?.finished||!game.tableId)return;
+      if(!game?.finished||!game.tableId||!hasCompletedRound())return;
       if(tableHistory.some(item=>item.id===game.gameId))return;
       const table=tableById(game.tableId);
-      const scores=leaderboard().reduce((list,p,i)=>{list.push({id:p.id,name:p.name,score:p.score,rank:i>0&&list[i-1].score===p.score?list[i-1].rank:i+1,joinedRound:p.joinedRound||1});return list;},[]);
+      const scores=leaderboard().reduce((list,p,i)=>{list.push({id:p.id,name:p.name,score:p.score,rank:p.rank,joinedRound:p.joinedRound||1});return list;},[]);
       const completed=game.rounds.filter(r=>r.phase==='complete');
       const snapshot={
         id:game.gameId||(game.gameId=id()),tableId:game.tableId,
@@ -860,7 +862,7 @@ body{background:#0c3440;color:#183f45}
       if(!persistHistory())tableHistory.pop();
     }
     function tableSummary(tableId){
-      return tableHistory.filter(item=>item.tableId===tableId).sort((a,b)=>b.finishedAt-a.finishedAt);
+      return tableHistory.filter(item=>item.tableId===tableId&&item.roundsCompleted!==0).sort((a,b)=>b.finishedAt-a.finishedAt);
     }
 
     // P1 stats are derived from finished table-game snapshots, not cached aggregates.
@@ -1068,7 +1070,7 @@ body{background:#0c3440;color:#183f45}
       return `${topbar()}<main class="view tables-view table-green">
         <div class="tables-scroll">
           <header class="table-header">
-            <button type="button" class="tables-back" data-action="${back}" aria-label="Retour ${destination}">← Retour</button>
+            ${backButton(back,destination)}
             <div class="table-member"><h1 class="table-name">${h(title)}</h1>${edit}</div>
             ${subtitle?`<p class="tables-intro">${h(subtitle)}</p>`:''}
           </header>
@@ -1132,12 +1134,8 @@ body{background:#0c3440;color:#183f45}
             <input type="checkbox" data-table-player="${h(p.id)}" ${chosenTablePlayers.includes(p.id)?'checked':''} ${!chosenTablePlayers.includes(p.id)&&selected.length>=MAX_PLAYERS?'disabled':''}>
             <span>${h(p.name)}</span>
           </label>`).join('')}
-          <div class="tables-card">
-            <label class="tables-eyebrow" for="table-starter">Qui commence la première manche ?</label>
-            <select class="field-input starter-field" id="table-starter" data-table-starter>
-              ${selected.map(p=>`<option value="${h(p.id)}" ${tableStarterId===p.id?'selected':''}>${h(p.name)}</option>`).join('')}
-            </select>
-          </div>`,
+          ${starterSelector(selected,tableStarterId)}`,
+
           footer:`<button class="btn btn-primary" data-action="table-start" ${selected.length<2?'disabled':''}>Commencer la partie →</button>`
         });
       }
@@ -1238,8 +1236,32 @@ body{background:#0c3440;color:#183f45}
       return `${topbar(`<button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres" title="Paramètres">⚙</button>`)}<main class="view home-content ${pirateMode?'home-pirate':''}">${pirateMode?'<div class="pirate-harbor-hero"><picture><source srcset="assets/pirate-harbor-hd.avif" type="image/avif"><img src="assets/pirate-harbor.webp" alt="Port pirate : proue d’un bateau amarré, perroquet sur un tonneau, chapeau, pièces d’or et chien qui les renifle." width="806" height="455"></picture></div>':''}<section class="home-panel"><h1>Que le meilleur pirate gagne.</h1><p>Paris, plis, bonus et classement, sans calcul et sans papier.</p><button class="btn btn-primary btn-full" data-action="setup">Partie rapide →</button></section><div class="stack"><button class="btn btn-soft btn-full" data-action="tables">Mes tables →</button>${resume?`<button class="btn btn-dark btn-full" data-action="resume">Reprendre la manche ${game.currentRound} →</button>`:''}</div></main>`;
     }
 
+    function backButton(action,destination){
+      return `<button type="button" class="tables-back" data-action="${action}" aria-label="Retour ${destination}">← Retour</button>`;
+    }
+    function starterSelector(players,selectedId,quick=false){
+      const id=quick?'crew-first-input':'table-starter';
+      return `<div class="tables-card">
+        <label class="tables-eyebrow" for="${id}">Qui commence la première manche ?</label>
+        <select class="field-input starter-field" id="${id}" ${quick?'data-setup-first':'data-table-starter'}>
+          ${players.map(p=>`<option value="${h(p.id)}" ${selectedId===p.id?'selected':''}>${h(p.name)}</option>`).join('')}
+        </select>
+      </div>`;
+    }
     function setup(){
-      return `${topbar()}<main class="view"><div class="setup-scroll" aria-label="Ajouter les joueurs"><div class="setup-head"><span class="eyebrow">Nouvelle partie</span><h1>Votre équipage</h1><p><span class="setup-count">Entre 2 et 12 joueurs</span> · <span class="setup-count">${draftNames.length}/${MAX_PLAYERS} joueurs ajoutés</span></p></div><div>${draftNames.map((name,i)=>`<div class="field-row"><span class="field-index">${i+1}.</span><input class="field-input" data-name-index="${i}" aria-label="Prénom du joueur ${i+1}" placeholder="Nom du pirate" maxlength="26" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="${i===draftNames.length-1?'done':'next'}" value="${h(name)}"><button class="remove-btn" aria-label="Supprimer joueur ${i+1}" data-action="remove-player" data-index="${i}" ${draftNames.length<=2?'disabled':''}>×</button></div>`).join('')}</div><button class="btn btn-soft add-player" data-action="add-player" ${draftNames.length>=MAX_PLAYERS?'disabled':''}>+ Ajouter un joueur</button><div class="crew-setup-starter"><label for="crew-first-input">Qui commence la première manche ?</label><select id="crew-first-input" data-setup-first>${draftNames.map((name,i)=>`<option value="${i}" ${setupStarterIndex===i?'selected':''}>${h(name.trim()||'Joueur '+(i+1))}</option>`).join('')}</select></div></div><footer class="footer-dock"><button class="btn btn-primary" data-action="start">Commencer la partie →</button></footer></main>`;
+      const players=draftNames.map((name,i)=>({id:i,name:name.trim()||'Joueur '+(i+1)}));
+      return `${topbar()}<main class="view">
+        <div class="setup-scroll" aria-label="Ajouter les joueurs">
+          <header class="table-header setup-head">
+            ${backButton('home','à l’accueil')}
+            <h1>Votre équipage</h1>
+            <p class="setup-count" aria-live="polite">${draftNames.length}/${MAX_PLAYERS} joueurs ajoutés</p>
+          </header>
+          <div>${draftNames.map((name,i)=>`<div class="field-row"><span class="field-index">${i+1}.</span><input class="field-input" data-name-index="${i}" aria-label="Prénom du joueur ${i+1}" placeholder="Nom du pirate" maxlength="26" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="${i===draftNames.length-1?'done':'next'}" value="${h(name)}"><button class="remove-btn" aria-label="Supprimer joueur ${i+1}" data-action="remove-player" data-index="${i}" ${draftNames.length<=2?'disabled':''}>×</button></div>`).join('')}</div><button class="btn btn-soft add-player" data-action="add-player" ${draftNames.length>=MAX_PLAYERS?'disabled':''}>+ Ajouter un joueur</button>
+          ${starterSelector(players,setupStarterIndex,true)}
+        </div>
+        <footer class="footer-dock"><button class="btn btn-primary" data-action="start">Commencer la partie →</button></footer>
+      </main>`;
     }
 
     function stepper(actionMinus,actionPlus,value,options={}){
@@ -1260,8 +1282,7 @@ body{background:#0c3440;color:#183f45}
     }
     function gamePage(){
       const r=activeRound(),past=r.number!==game.currentRound,play=r.phase!=='bids'&&!reviewingBids;
-      const tricksDone=eligiblePlayers(r).reduce((sum,p)=>sum+(r.tricks[p.id]||0),0);
-      const tricksAccounted=tricksDone+r.kraken;
+      const tricksAccounted=countedTricks(r);
       const canComplete=tricksAccounted===r.number;
       const complete=game.rounds.filter(x=>x.phase==='complete');
       const totals=Object.fromEntries(game.players.map(p=>[p.id,complete.reduce((sum,x)=>sum+roundScore(x,p.id).total,0)]));
@@ -1269,26 +1290,26 @@ body{background:#0c3440;color:#183f45}
       const rankedPlayers=[...game.players].sort((a,b)=>totals[b.id]-totals[a.id]||game.players.indexOf(a)-game.players.indexOf(b));
       const idx=game.rounds.findIndex(x=>x.number===r.number),prev=game.rounds[idx-1],next=game.rounds[idx+1];
       const totalBids=eligiblePlayers(r).reduce((sum,p)=>sum+(r.bids[p.id]||0),0);
-      const phaseLabel=`Paris ${totalBids} sur ${r.number}`;
+      const phaseLabel=roundDraft?`Plis ${tricksAccounted} sur ${r.number}`:`Paris ${totalBids} sur ${r.number}`;
       const canGoBack=Boolean(prev);
       const leftAction='view-round';
       const leftRound=prev?.number||0;
       const cards=playerCards(r,play);
       const rounds=game.rounds.filter(x=>x.number<=r.number);
-      const table=`<div class="scores-scroll"><table class="score-grid"><thead><tr><th class="round-col">Tour</th>${rankedPlayers.map(p=>`<th title="${h(p.name)}">${h(p.name)}</th>`).join('')}</tr><tr class="totals"><th>Total</th>${rankedPlayers.map(p=>`<th class="${totals[p.id]===maxScore?'leader':''}">${totals[p.id]}</th>`).join('')}</tr></thead><tbody>${rounds.map(x=>`<tr class="${x.number===r.number?'current-round':''}"><th>${x.number}</th>${rankedPlayers.map(p=>`<td>${x.phase==='complete'?roundScore(x,p.id).total:'-'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      const table=`<div class="scores-scroll"><table class="score-grid"><thead><tr><th class="round-col">Manche</th>${rankedPlayers.map(p=>`<th title="${h(p.name)}">${h(p.name)}</th>`).join('')}</tr><tr class="totals"><th>Total</th>${rankedPlayers.map(p=>`<th class="${totals[p.id]===maxScore?'leader':''}">${totals[p.id]}</th>`).join('')}</tr></thead><tbody>${rounds.map(x=>`<tr class="${x.number===r.number?'current-round':''}"><th>${x.number}</th>${rankedPlayers.map(p=>`<td>${x.phase==='complete'?roundScore(x,p.id).total:'-'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
       return `${topbar(`<button class="top-action" data-action="open-crew">Joueurs</button><button class="top-action settings-action" data-action="open-settings" aria-label="Paramètres des bonus" title="Paramètres">⚙</button>`)}
-       <main class="view game-purple" style="--nplayers:${game.players.length}"><section class="action-board" data-player-count="${game.players.length}"><div class="turn-title"><button class="turn-nav" aria-label="Manche précédente" data-action="${leftAction}" data-round="${leftRound}" ${!canGoBack?'disabled':''}>‹</button><div><b>Tour ${r.number}</b><span data-phase-label> — ${phaseLabel}</span></div><button class="turn-nav" aria-label="Manche suivante" data-action="view-round" data-round="${next?.number||0}" ${!next?'disabled':''}>›</button></div>
+       <main class="view game-purple" style="--nplayers:${game.players.length}"><section class="action-board" data-player-count="${game.players.length}"><div class="turn-title"><button class="turn-nav" aria-label="Manche précédente" data-action="${leftAction}" data-round="${leftRound}" ${!canGoBack?'disabled':''}>‹</button><div><b>Manche ${r.number}</b><span data-phase-label> — ${phaseLabel}</span></div><button class="turn-nav" aria-label="Manche suivante" data-action="view-round" data-round="${next?.number||0}" ${!next?'disabled':''}>›</button></div>
        <div class="round-tabs" role="tablist" aria-label="Paris et plis de la manche"><button role="tab" data-action="phase-bids" class="${!play?'active':''}" aria-selected="${!play}">Paris</button><button role="tab" data-action="phase-tricks" class="${play?'active':''}" aria-selected="${play}" ${r.phase==='bids'?'disabled':''}>Plis</button></div>
        <div class="pirate-cards">${cards}</div>
        <div class="board-controls">${play?`<div class="kraken-small"><span>🐙 Kraken</span>${stepper('kraken-minus','kraken-plus',r.kraken,{max:99,aria:'Kraken'})}</div><div class="board-tools"><button class="board-tool" data-action="open-harry-list">Harry</button><button class="board-tool" data-action="open-bonus-list">💰 Bonus</button></div>`:'<span class="bet-note">Choisissez les paris de chaque joueur</span>'}
-       </div><div class="board-actions">${past&&!play?`<button class="gold-action" data-action="save-past-bids">Enregistrer les paris</button>`:past?`<button class="gold-action" data-action="current">Manche ${game.currentRound} ↗</button>`:!play?`<button class="gold-action" data-action="save-bids">${reviewingBids?'Enregistrer les paris':'Valider les paris'}</button>`:r.phase==='play'?`<button class="gold-action" data-action="complete-round" ${!canComplete?'disabled':''}>Valider la manche</button>`:`<button class="gold-action" data-action="current">Manche en cours</button>`}</div></section>
+       </div><div class="board-actions">${roundDraft?`<button class="board-tool" data-action="discard-tricks">Annuler</button><button class="gold-action" data-action="save-tricks" ${canComplete?'':'disabled'}>Enregistrer les plis</button>`:past&&!play?`<button class="gold-action" data-action="save-past-bids">Enregistrer les paris</button>`:past?`<button class="gold-action" data-action="current">Manche ${game.currentRound} ↗</button>`:!play?`<button class="gold-action" data-action="save-bids">${reviewingBids?'Enregistrer les paris':'Valider les paris'}</button>`:r.phase==='play'?`<button class="gold-action" data-action="complete-round" ${!canComplete?'disabled':''}>Valider la manche</button>`:`<button class="gold-action" data-action="current">Manche en cours</button>`}</div></section>
        <section class="score-board">${table}</section>
        </main>`;
     }
 
     function finalPage(){
       const rank=leaderboard(),lead=rank[0]?.score??0,winners=rank.filter(p=>p.score===lead).map(p=>p.name),total=game.rounds.filter(r=>r.phase==='complete').length;
-      return `${topbar()}<main class="view"><div class="final-title"><div class="final-icon">🏆</div><h1>${winners.length===1?'Victoire de '+h(winners[0])+' !':'Victoire partagée !'}</h1><p>${total} manche${total>1?'s':''} validée${total>1?'s':''} · ${fmt(lead)} pts</p></div><div class="grid-legend final-legend"><span>Classement final</span><span>Points</span></div><div class="final-list">${rank.map((p,i)=>`<div class="final-row"><span class="position">${i===0?'♛':i+1}</span><span><strong>${h(p.name)}</strong></span><strong>${fmt(p.score)}</strong></div>`).join('')}</div><div class="final-actions"><button class="btn btn-soft btn-full" data-action="open-score-details">Voir le détail des scores</button><button class="btn btn-primary btn-full" data-action="final-return-table">${game.tableId&&tableById(game.tableId)?'Revenir à la table →':'Revenir à mes tables →'}</button></div></main>`;
+      return `${topbar()}<main class="view"><div class="final-title"><div class="final-icon">🏆</div><h1>${winners.length===1?'Victoire de '+h(winners[0])+' !':'Victoire partagée !'}</h1><p>${total} manche${total>1?'s':''} validée${total>1?'s':''} · ${fmt(lead)} pts</p></div><div class="grid-legend final-legend"><span>Classement final</span><span>Points</span></div><div class="final-list">${rank.map((p,i)=>`<div class="final-row"><span class="position">${p.rank===1?'♛':p.rank}</span><span><strong>${h(p.name)}</strong></span><strong>${fmt(p.score)}</strong></div>`).join('')}</div><div class="final-actions"><button class="btn btn-soft btn-full" data-action="open-score-details">Voir le détail des scores</button><button class="btn btn-primary btn-full" data-action="final-return-table">${game.tableId&&tableById(game.tableId)?'Revenir à la table →':'Revenir à l’accueil →'}</button></div></main>`;
     }
 
     function finalScoreDetails(){
@@ -1330,7 +1351,7 @@ body{background:#0c3440;color:#183f45}
       }
       if(modal.type==='score-details')return finalScoreDetails();
       if(modal.type==='crew')return bottomSheet({title:'Gérer les joueurs',variant:'crew-sheet',
-          content:`<div class="crew-list">${game.players.map(crewRow).join('')}</div>${game.tableId&&tableById(game.tableId)?`<div class="crew-table-join"><label for="crew-table-join">Ajouter un joueur de la table</label>${availableTablePlayers().length?`<select id="crew-table-join" data-crew-table-player aria-label="Joueur de la table qui rejoint la partie">${availableTablePlayers().map(p=>`<option value="${h(p.id)}">${h(p.name)}</option>`).join('')}</select><button class="btn btn-soft" data-action="crew-join-table" ${game.players.length>=MAX_PLAYERS?'disabled':''}>Ajouter à la partie</button>`:'<p class="crew-info">Tous les joueurs de cette table participent déjà.</p>'}<label class="crew-new-label" for="crew-new-name">Ou ajouter un nouveau pirate</label></div>`:''}<div class="crew-add"><input id="crew-new-name" data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" aria-label="Ajouter un nouveau pirate" title="Ajouter un nouveau pirate" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+</button></div><p class="crew-info">Le nouveau pirate entre avec 0 points.</p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence le tour</span></p>`
+          content:`<div class="crew-list">${game.players.map(crewRow).join('')}</div>${game.tableId&&tableById(game.tableId)?`<div class="crew-table-join"><label for="crew-table-join">Ajouter un joueur de la table</label>${availableTablePlayers().length?`<select id="crew-table-join" data-crew-table-player aria-label="Joueur de la table qui rejoint la partie">${availableTablePlayers().map(p=>`<option value="${h(p.id)}">${h(p.name)}</option>`).join('')}</select><button class="btn btn-soft" data-action="crew-join-table" ${game.players.length>=MAX_PLAYERS?'disabled':''}>Ajouter à la partie</button>`:'<p class="crew-info">Tous les joueurs de cette table participent déjà.</p>'}<label class="crew-new-label" for="crew-new-name">Ou ajouter un nouveau pirate</label></div>`:''}<div class="crew-add"><input id="crew-new-name" data-crew-new maxlength="26" aria-label="Nom du nouveau joueur" placeholder="Nom du nouveau pirate"><button data-action="crew-add" aria-label="Ajouter un nouveau pirate" title="Ajouter un nouveau pirate" ${game.players.length>=MAX_PLAYERS?'disabled':''}>+</button></div><p class="crew-info">Le nouveau pirate entre avec 0 points.</p><p class="crew-info crew-starter-legend">${STARTER_SWORDS} <span>Commence la manche</span></p>`
         });
       if(modal.type==='bonus-list'){
         const r=activeRound();
@@ -1354,6 +1375,7 @@ body{background:#0c3440;color:#183f45}
           content:`${rulesHTML()}`
         });
       if(modal.type==='finish'){
+        if(!hasCompletedRound())return dialog({title:'Quitter la partie ?',action:'confirm-finish',accept:'Quitter',cancel:'Continuer',content:'<p>Aucune manche validée. La saisie en cours sera perdue et cette partie ne sera pas comptabilisée.</p>'});
         const unvalidated=game.rounds.some(r=>r.phase!=='complete');
         return dialog({title:'Terminer la partie ?',action:'confirm-finish',accept:'Terminer',cancel:'Continuer',
           content:`<p>Le classement final s'affichera immédiatement.</p>${unvalidated?'<div class="notice">La manche en cours n’est pas terminée : ses points ne seront pas comptabilisés.</div>':''}`
@@ -1437,7 +1459,7 @@ body{background:#0c3440;color:#183f45}
       if(play&&(action.startsWith('trick-')||action.startsWith('kraken-'))){
         const validation=$app.querySelector('[data-action="complete-round"]');
         if(validation){
-          const total=game.players.reduce((sum,p)=>sum+(r.tricks[p.id]||0),0)+r.kraken;
+          const total=countedTricks(r);
           validation.disabled=total!==r.number;
         }
       }
@@ -1465,7 +1487,11 @@ body{background:#0c3440;color:#183f45}
       }
     }
     function modifyCounter(action,pid){
-      const r=activeRound();if(!r)return;
+      let r=activeRound();if(!r)return;
+      if(r.phase==='complete'&&!reviewingBids&&/^(trick|kraken)-/.test(action)){
+        if(!roundDraft)roundDraft={...r,tricks:{...r.tricks}};
+        r=roundDraft;
+      }
       const val=action.endsWith('plus')?1:-1;
       if(action.startsWith('bid-')){
         if(r.phase!=='bids'&&!reviewingBids)return;
@@ -1483,6 +1509,13 @@ body{background:#0c3440;color:#183f45}
         const initial=r.originalBids[pid]??r.bids[pid];
         r.bids[pid]=Math.max(Math.max(0,initial-1),Math.min(initial+1,r.bids[pid]+val));
         r.harryDelta[pid]=r.bids[pid]-initial;
+      }
+      if(roundDraft){
+        const board=$app.querySelector('.action-board');
+        const offset=board?.scrollTop||0;
+        render();
+        if(board)$app.querySelector('.action-board').scrollTop=offset;
+        return;
       }
       refreshCounterControls(action,pid);
       save();
@@ -1545,6 +1578,16 @@ body{background:#0c3440;color:#183f45}
       const button=e.target.closest('[data-action]');if(!button||button.disabled)return;
       const a=button.dataset.action,pid=button.dataset.player;
 
+      if(roundDraft){
+        if(a==='discard-tricks'){roundDraft=null;render();return;}
+        if(a==='save-tricks'){
+          if(countedTricks(roundDraft)!==roundDraft.number)return toast('Vérifie le total des plis et du Kraken.');
+          const index=game.rounds.findIndex(r=>r.number===roundDraft.number&&r.phase==='complete');
+          if(index<0)return;
+          game.rounds[index]=roundDraft;roundDraft=null;save();render();return;
+        }
+        if(!/^(trick|kraken)-(plus|minus)$/.test(a))return toast('Enregistre ou annule la correction des plis.');
+      }
       if(modal?.type==='table-confirm'&&a!=='close-modal'){
         if(a!=='confirm-table'||modal.tableId!==activeTableId)return;
         const pending=modal;
@@ -1643,7 +1686,7 @@ body{background:#0c3440;color:#183f45}
 
       if(a==='resume'){screen='game';displayRound=game.currentRound;reviewingBids=false;render(true);return;}
       if(a==='add-player'){if(draftNames.length<MAX_PLAYERS)draftNames.push('');setupStarterIndex=Math.min(setupStarterIndex,draftNames.length-1);render();return;}
-      if(a==='remove-player'){if(draftNames.length>2){const i=Number(button.dataset.index);draftNames.splice(i,1);if(setupStarterIndex>=i)setupStarterIndex=Math.min(setupStarterIndex,draftNames.length-1);}render();return;}
+      if(a==='remove-player'){if(draftNames.length>2){const i=Number(button.dataset.index);draftNames.splice(i,1);if(setupStarterIndex>i)setupStarterIndex--;else if(setupStarterIndex===i)setupStarterIndex=Math.min(setupStarterIndex,draftNames.length-1);}render();return;}
       if(a==='start'){
         if(draftNames.some(name=>!name.trim())){
           toast('Indiquez le nom de tous les joueurs.');
@@ -1679,7 +1722,7 @@ body{background:#0c3440;color:#183f45}
       }
       if(a==='complete-round'){
         const r=activeRound();if(r.phase!=='play'||r.number!==game.currentRound||reviewingBids)return;
-        const total=game.players.reduce((sum,p)=>sum+(r.tricks[p.id]||0),0)+r.kraken;
+        const total=countedTricks(r);
         if(total!==r.number){toast(`Plis : ${total} sur ${r.number} — corrige la saisie`);return;}
         r.phase='complete';
         if(r.number===TOTAL_ROUNDS){game.finished=true;screen='final';}
@@ -1732,7 +1775,15 @@ body{background:#0c3440;color:#183f45}
         return;
       }
       if(a==='open-finish'){modal={type:'finish'};render();return;}
-      if(a==='confirm-finish'){game.finished=true;screen='final';modal=null;save();render(true);return;}
+      if(a==='confirm-finish'){
+        if(!hasCompletedRound()){
+          activeTableId=tableById(game.tableId)?.id||null;
+          screen=activeTableId?'table':'home';
+          game=null;modal=null;reviewingBids=false;displayRound=1;
+          try{localStorage.removeItem(KEY);}catch{}
+          render(true);return;
+        }
+        game.finished=true;screen='final';modal=null;save();render(true);return;}
       if(a==='open-settings'){modal={type:'settings'};render();return;}
       if(a==='open-bonus-list'){modal={type:'bonus-list'};render();return;}
       if(a==='open-harry-list'){modal={type:'harry-list'};render();return;}
@@ -1757,14 +1808,14 @@ body{background:#0c3440;color:#183f45}
       if(a==='confirm-replace'){
         const next=modal.next;modal=null;
 
-        if(next==='setup'){draftNames=['',''];screen='setup';render(true);return;}
+        if(next==='setup'){draftNames=['',''];setupStarterIndex=0;screen='setup';render(true);return;}
         if(next==='table-start'){const t=currentTable();if(t)startTableGame(t.players.filter(p=>chosenTablePlayers.includes(p.id)));return;}
       }
       if(a==='final-return-table'){
         if(!game?.finished)return;
         const table=game.tableId?tableById(game.tableId):null;
         activeTableId=table?.id||null;
-        screen=table?'table':'tables';
+        screen=table?'table':'home';
         modal=null;
         render(true);
         return;
@@ -1786,6 +1837,7 @@ body{background:#0c3440;color:#183f45}
     tables=loadCollection(TABLES_KEY);
     tableHistory=loadCollection(HISTORY_KEY);
     game=load();
+    if(game?.finished&&!hasCompletedRound())game=null;
     if(game && typeof game.allowFailedBonusGlobal !== 'boolean'){game.allowFailedBonusGlobal=false;save();}
     if(game){screen=game.finished?'final':'home';displayRound=game.currentRound;}
     render();
