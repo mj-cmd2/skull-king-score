@@ -751,7 +751,7 @@ body{background:#0c3440;color:#183f45}
     let chosenTablePlayers=[];
     let tableStarterId=null;
     const HISTORY_PAGE_SIZE=10;
-    let historyPage=0;
+    let historyPage=0,playerHistoryPage=0;
     let activeHistoryId=null;
     let activeStatsPlayerId=null;
     let tableRankingMode='points';
@@ -921,10 +921,26 @@ body{background:#0c3440;color:#183f45}
           return `<button class="tables-action tables-row" data-action="stats-player" data-player="${h(player.id)}"><span class="tables-stat-member"><span class="tables-stat-position">${rank}.</span><span><strong>${h(player.name)}</strong>${player.archived?'<small class="tables-stat-archived">Ancien joueur</small>':''}</span></span><span class="tables-score">${metric==='points'?formatScore(value):plural(value,'victoire','victoires')} →</span></button>`;
         }).join(''):'<p class="tables-caption">Ajoute des joueurs à la table pour afficher le classement.</p>'}<p class="tables-caption">Les points sont la somme des scores finaux des parties terminées. Les victoires correspondent aux premières places, même ex æquo.</p></section>`;
     }
+    function historySlice(entries){
+      const pages=Math.ceil(entries.length/HISTORY_PAGE_SIZE);
+      const individual=screen==='player-stats';
+      const page=Math.max(0,Math.min(individual?playerHistoryPage:historyPage,pages-1));
+      if(individual)playerHistoryPage=page;
+      else historyPage=page;
+      const start=page*HISTORY_PAGE_SIZE;
+      const pagination=pages>1?`<nav class="table-history-nav" aria-label="Pages de l’historique">
+              <button class="btn btn-soft" data-action="history-prev" ${page===0?'disabled':''}>← Précédent</button>
+              <span aria-live="polite">${page+1} / ${pages}</span>
+              <button class="btn btn-soft" data-action="history-next" ${page===pages-1?'disabled':''}>Suivant →</button>
+            </nav>` : '';
+      return {items:entries.slice(start,start+HISTORY_PAGE_SIZE),pagination};
+    }
+
     function playerStatsPage(table){
       const ranking=tableRanking(table),player=ranking.find(p=>p.id===activeStatsPlayerId);
       if(!player){screen='table';return tablePages();}
       const stats=player.stats;
+      const {items,pagination}=historySlice(stats.games);
       const stat=(label,value)=>`<div class="tables-stat-tile"><strong>${value}</strong><span>${label}</span></div>`;
       return tableLayout({
         title:player.name,back:'table-stats',
@@ -936,7 +952,7 @@ body{background:#0c3440;color:#183f45}
         ${stat('Taux de top 3',formatPercent(stats.top3Rate))}
         ${stat('Score moyen final',formatScore(stats.average))}
         ${stat('Score record',formatScore(stats.record))}
-      </section><section class="tables-card"><h2>Paris réussis</h2><div class="tables-stat-big">${formatPercent(stats.bidRate)}</div><p class="tables-caption">${stats.bidsPlayed?plural(stats.bidsWon,'pari réussi','paris réussis')+' sur '+plural(stats.bidsPlayed,'manche jouée','manches jouées'):'Aucune manche terminée jouée.'}</p></section><section class="tables-card"><h2>Historique des parties</h2>${stats.games.length?stats.games.map(({item,participant})=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong class="history-date">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption block">${participant.rank===1?'1er':participant.rank+'e'} sur ${item.players.length} · ${plural(item.roundsCompleted,'manche validée','manches validées')}</span></span><span class="tables-score">${formatScore(participant.score)} →</span></button>`).join(''):'<p class="tables-caption">Ce joueur n’a pas encore terminé de partie avec cette table.</p>'}</section>`
+      </section><section class="tables-card"><h2>Paris réussis</h2><div class="tables-stat-big">${formatPercent(stats.bidRate)}</div><p class="tables-caption">${stats.bidsPlayed?plural(stats.bidsWon,'pari réussi','paris réussis')+' sur '+plural(stats.bidsPlayed,'manche jouée','manches jouées'):'Aucune manche terminée jouée.'}</p></section><section class="tables-card" id="table-history"><h2>Historique des parties</h2>${items.length?items.map(({item,participant})=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong class="history-date">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption block">${participant.rank===1?'1er':participant.rank+'e'} sur ${item.players.length} · ${plural(item.roundsCompleted,'manche validée','manches validées')}</span></span><span class="tables-score">${formatScore(participant.score)} →</span></button>`).join(''):'<p class="tables-caption">Ce joueur n’a pas encore terminé de partie avec cette table.</p>'}${pagination}</section>`
       });
     }
 
@@ -1104,21 +1120,15 @@ body{background:#0c3440;color:#183f45}
       if(!table){screen='tables';return tablePages();}
       if(screen==='table'){
         const history=tableSummary(table.id);
-        const pages=Math.ceil(history.length/HISTORY_PAGE_SIZE);
-        historyPage=Math.max(0,Math.min(historyPage,pages-1));
-        const start=historyPage*HISTORY_PAGE_SIZE;
+        const {items,pagination}=historySlice(history);
         return tableLayout({
           title:table.name,edit:editNameButton(table),
           subtitle:`${plural(table.players.length,'joueur','joueurs')} · ${plural(history.length,'partie terminée','parties terminées')}`,
           content:`
           ${tableMembers(table)}
           ${tableStats(table)}
-          <section class="tables-card" id="table-history"><h2>Historique des parties</h2>${history.length?history.slice(start,start+HISTORY_PAGE_SIZE).map(item=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong class="history-date">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption block">${plural(item.roundsCompleted,'manche jouée','manches jouées')} · ${plural(item.players.length,'joueur','joueurs')}</span></span><span>Voir →</span></button>`).join(''):'<p class="tables-caption">Les parties terminées depuis cette table apparaîtront ici.</p>'}
-            ${pages>1?`<nav class="table-history-nav" aria-label="Pages de l’historique">
-              <button class="btn btn-soft" data-action="history-prev" ${historyPage===0?'disabled':''}>← Précédent</button>
-              <span aria-live="polite">${historyPage+1} / ${pages}</span>
-              <button class="btn btn-soft" data-action="history-next" ${historyPage===pages-1?'disabled':''}>Suivant →</button>
-            </nav>`:''}
+          <section class="tables-card" id="table-history"><h2>Historique des parties</h2>${history.length?items.map(item=>`<button class="tables-action tables-row" data-action="view-history" data-history="${h(item.id)}"><span><strong class="history-date">${new Date(item.finishedAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</strong><span class="tables-caption block">${plural(item.roundsCompleted,'manche jouée','manches jouées')} · ${plural(item.players.length,'joueur','joueurs')}</span></span><span>Voir →</span></button>`).join(''):'<p class="tables-caption">Les parties terminées depuis cette table apparaîtront ici.</p>'}
+            ${pagination}
           </section>
           <button class="table-delete" data-action="manage-delete">Supprimer la table</button>
           `,
@@ -1628,7 +1638,7 @@ body{background:#0c3440;color:#183f45}
       if(a==='stats-player'){
         const table=currentTable(),playerId=button.dataset.player;
         if(!table||!tableRanking(table).some(p=>p.id===playerId))return;
-        activeStatsPlayerId=playerId;screen='player-stats';render(true);return;
+        playerHistoryPage=0;activeStatsPlayerId=playerId;screen='player-stats';render(true);return;
       }
       if(a==='new-table'){screen='new-table';modal=null;render(true);return;}
       if(a==='save-table'){
@@ -1661,7 +1671,9 @@ body{background:#0c3440;color:#183f45}
       }
       if(a==='table-start'){createTableGame();return;}
       if(a==='history-prev'||a==='history-next'){
-        historyPage+=a==='history-next'?1:-1;
+        const step=a==='history-next'?1:-1;
+        if(screen==='player-stats')playerHistoryPage+=step;
+        else historyPage+=step;
         render();
         $app.querySelector('#table-history').scrollIntoView({block:'start'});
         return;
@@ -1669,7 +1681,7 @@ body{background:#0c3440;color:#183f45}
       if(a==='history-back'){
         screen=historyReturnScreen==='player-stats'&&activeStatsPlayerId?'player-stats':'table';
         render(true);
-        if(screen==='table')$app.querySelector('#table-history').scrollIntoView({block:'start'});
+        $app.querySelector('#table-history')?.scrollIntoView({block:'start'});
         return;
       }
       if(a==='view-history'){
